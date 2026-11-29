@@ -160,3 +160,11 @@ Restore the old bosses3d files from git (`b2d7854^`) before re-running: the tool
 - `ai_foes.outline` bakes a dark ink line and a faint warm rim around every painted foe and boss body, so they read on dark
   caves and bright skies; painted.ts adds a ground shadow, a lean into the walk and a squash on hits. `erase` drops a stray
   piece glued to a figure (fractions of the box).
+
+### Frame-animated foes (`ai_anim.py`)
+
+One-character sprite sheets in `art3d/ai/anim/` (rows of frames on flat grey, a dashed ground line under each row) are cut
+into frames (ground line and watermark dropped), inked, and packed into `client/src/assets/painted/anim/<kind>.*`.
+`ANIMS` maps rows/frames to clips: idle, walk, attack, hit, death. painted.ts `drawAnimated` plays them; the renderer
+picks the clip from the foe's state and plays the death where it fell. First one: gadadhar = the red knight
+(`knight.png`; his whirl is the attack clip, his dizzy spell the hit clip).

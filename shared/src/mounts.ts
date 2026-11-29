@@ -36,7 +36,8 @@ export interface MountGun {
 export interface MountDef {
   /** Free flight (up/down with the stick or Jump), no gravity. */
   fly: boolean;
-  /** Top speed, px/s (in flight on both axes). */
+  /** Top speed, px/s (in flight on both axes). About a fifth slower than first tuned: rides felt too fast. Ground rides stay
+   * over 1.5x a soldier on foot, the elephant under it (rides.test.ts). */
   speed: number;
   /** Jump speed on the ground; the air jumps are 0.88 of it. */
   jump: number;
@@ -59,7 +60,7 @@ export interface MountDef {
 export const MOUNTS: Record<MountKind, MountDef> = {
   bike: {
     fly: false,
-    speed: 330,
+    speed: 270,
     jump: 640,
     airJumps: 1,
     hp: 60,
@@ -81,7 +82,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   jeep: {
     fly: false,
-    speed: 250,
+    speed: 232,
     jump: 610,
     airJumps: 1,
     hp: 130,
@@ -103,7 +104,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   jetsuit: {
     fly: true,
-    speed: 270,
+    speed: 232,
     jump: 0,
     airJumps: 0,
     hp: 60,
@@ -125,7 +126,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   horse: {
     fly: false,
-    speed: 310,
+    speed: 255,
     jump: 680,
     airJumps: 2,
     hp: 70,
@@ -138,7 +139,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   tiger: {
     fly: false,
-    speed: 285,
+    speed: 240,
     jump: 670,
     airJumps: 1,
     hp: 85,
@@ -151,7 +152,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   elephant: {
     fly: false,
-    speed: 175,
+    speed: 130,
     jump: 600,
     airJumps: 1,
     hp: 220,
@@ -164,7 +165,7 @@ export const MOUNTS: Record<MountKind, MountDef> = {
   },
   baaz: {
     fly: true,
-    speed: 285,
+    speed: 240,
     jump: 0,
     airJumps: 0,
     hp: 65,

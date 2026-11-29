@@ -125,3 +125,113 @@ export function drawPainted(
   ctx.restore();
   return true;
 }
+
+/*
+ * Frame-animated foes (art3d/ai_anim.py → assets/painted/anim/<kind>.webp + .json): real walk, attack, hit and death
+ * frames from a one-character sprite sheet. A kind with a sheet uses these instead of the single painting above.
+ */
+
+export type Clip = 'idle' | 'walk' | 'attack' | 'hit' | 'death';
+
+interface AnimMeta {
+  ss: number;
+  right: boolean;
+  /** x, y, w, h in the atlas, then the body's x and the feet's y within the frame */
+  frames: [number, number, number, number, number, number][];
+  /** a sheet may have only some clips (a walk alone): the others fall back to the walk, or the old drawing */
+  clips: Partial<Record<Clip, { f: number[]; fps: number }>>;
+}
+
+const animMetas = import.meta.glob<AnimMeta>('../assets/painted/anim/*.json', {
+  eager: true,
+  import: 'default',
+});
+const animUrls = import.meta.glob<string>('../assets/painted/anim/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.\w+$/, '');
+const anims = new Map<string, { meta: AnimMeta; url: string; img?: HTMLImageElement; ready: boolean }>();
+for (const [p, meta] of Object.entries(animMetas)) {
+  const url = Object.entries(animUrls).find(([q]) => base(q) === base(p))?.[1];
+  if (url) anims.set(base(p), { meta, url, ready: false });
+}
+
+/** The foe kinds that have frame animation. */
+export const ANIMATED = new Set<string>(anims.keys());
+
+function loadAnim(kind: string): ReturnType<typeof anims.get> {
+  const a = anims.get(kind);
+  if (!a || a.img || typeof Image === 'undefined') return a;
+  a.img = new Image();
+  a.img.decoding = 'async';
+  a.img.onload = () => {
+    a.ready = true;
+  };
+  a.img.src = a.url;
+  return a;
+}
+
+export function preloadAnimated(): void {
+  for (const k of anims.keys()) loadAnim(k);
+}
+
+/** How long a clip takes once through, in seconds. */
+export function hasClip(kind: string, clip: Clip): boolean {
+  return !!anims.get(kind)?.meta.clips[clip];
+}
+
+export function clipSeconds(kind: string, clip: Clip): number {
+  const c = anims.get(kind)?.meta.clips[clip];
+  return c ? c.f.length / c.fps : 0;
+}
+
+/**
+ * Draws foe `kind` (feet at x, y, facing f) at `sec` seconds into `clip`; a looping clip wraps, the others stop on their
+ * last frame. Returns false until the frames have loaded (the caller then draws the old way).
+ */
+export function drawAnimated(
+  ctx: Ctx,
+  kind: string,
+  x: number,
+  y: number,
+  f: number,
+  clip: Clip,
+  sec: number,
+  loop: boolean,
+  flash: boolean,
+  alpha = 1,
+): boolean {
+  const a = loadAnim(kind);
+  if (!a || !a.ready || !a.img) return false;
+  const c = a.meta.clips[clip] ?? a.meta.clips.walk ?? a.meta.clips.idle;
+  if (!c) return false;
+  let i = Math.floor(Math.max(0, sec) * c.fps);
+  i = loop ? i % c.f.length : Math.min(i, c.f.length - 1);
+  const fr = a.meta.frames[c.f[i] ?? 0];
+  if (!fr) return false;
+  const [fx, fy, fw, fh, ax, ay] = fr;
+  const k = 1 / a.meta.ss;
+  if (clip !== 'death') {
+    const sw = 13;
+    ctx.save();
+    ctx.globalAlpha = 0.32 * alpha;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y) + 1, sw, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(a.meta.right ? f : -f, 1);
+  if (flash) ctx.filter = 'brightness(2.2)';
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(a.img, fx, fy, fw, fh, -ax * k, -ay * k, fw * k, fh * k);
+  ctx.imageSmoothingEnabled = smooth;
+  ctx.restore();
+  return true;
+}

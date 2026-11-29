@@ -197,6 +197,41 @@ describe('Saptashir', () => {
     }
     expect(seen.has(ATTACK.tenfire) && seen.has(ATTACK.moonblade) && seen.has(ATTACK.meteors)).toBe(true);
   });
+
+  it('does not stand still: he strides at the squad, leaps on them (landing in front, never past them) and sweeps Moonblade at anyone close', () => {
+    const { sim, b } = court();
+    b.rule = null;
+    const p = sim.players.get('p0')!;
+    const home = b.body.x;
+    const seen = new Set<number>();
+    let minX = home;
+    let topY = b.body.y;
+    for (let i = 0; i < sim.tickRate * 16; i++) {
+      sim.step();
+      seen.add(b.atk);
+      minX = Math.min(minX, b.body.x);
+      topY = Math.min(topY, b.body.y);
+      expect(b.body.x - b.body.w / 2).toBeGreaterThan(p.x);
+    }
+    expect(home - minX).toBeGreaterThan(100);
+    expect(seen.has(ATTACK.leap)).toBe(true);
+    expect(b.homeY - topY).toBeGreaterThan(E.saptashir.leapHigh * 0.8);
+    // a soldier right in front of him gets the sweep (and a jump clears it)
+    p.x = b.body.x - b.body.w / 2 - 40;
+    p.y = b.homeY;
+    p.invulnUntil = 0;
+    b.atk = ATTACK.none;
+    b.nextAtk = sim.tick;
+    const hp = p.hp;
+    let swept = false;
+    for (let i = 0; i < sim.tickRate * 2 && !swept; i++) {
+      sim.step();
+      if ((b.atk as number) === ATTACK.cleave) swept = true;
+    }
+    expect(swept).toBe(true);
+    steps(sim, 0.8);
+    expect(p.hp).toBeLessThan(hp);
+  });
 });
 
 describe('Suvarna end to end', () => {

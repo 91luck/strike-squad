@@ -3,6 +3,7 @@
 This pass updates the procedural Blender character model source in `art3d/style2.py`.
 
 ## Model additions
+
 - Individual chest crest with emissive core, using each hero's accent colour.
 - Three layered abdominal armour plates.
 - Reinforced belt buckle and paired utility pouches with flap geometry.
@@ -10,6 +11,7 @@ This pass updates the procedural Blender character model source in `art3d/style2
 - All new geometry is parented to the existing `spine` or `root` joints; no gameplay code, hitboxes, movement, networking, or combat values are changed.
 
 ## Important build note
+
 The game uses pre-rendered WebP sprite atlases, not live Blender meshes. This package contains the updated procedural model source, but the new geometry will not appear in the running game until the atlases are regenerated with Blender 5.x (`bpy`) and packed.
 
 From the repository root, with Blender's Python module installed:

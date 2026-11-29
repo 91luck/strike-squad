@@ -5,19 +5,19 @@ projectile steering, enemy AI, network snapshots, or mission progression.
 
 ## Astra identities preserved from `docs/ASTRA_SAGA.md` and `shared/src/config.ts`
 
-| Astra | In-game role | Visual language |
-|---|---|---|
-| Agniastra | Fire wave; leaves burning ground and can spread fire | Phoenix/flame silhouette, ember stream, hot impact seal |
-| Jalastra | Torrential rain; extinguishes Agni fire and holds the sea tide low | Curling wave, falling spray, cool blue-white rings |
-| Vayuastra | Moving whirlwind; lifts, carries and flings troopers | Rotating funnel, counter-moving wind bands, dust wake |
-| Black Hole | Pulls enemies and shots inward, then collapses | Dark event horizon, lensing/accretion ring, inward-moving motes |
-| Naagastra | Three homing serpents seek nearby foes | Three distinct serpent arcs and emerald contact crest |
-| Shyenastra | Clears hostile serpents/shots, crushes flyers and shields the caller | Broad eagle-wing silhouette, feather wake and sweeping ring |
-| Chakram | Discus chains through up to six foes and returns | Spinning eight-spoke discus and travelling gold trail |
-| Vidyutastra | One of three forms: trident strike, spirit ally or fire rain | Forked lightning signature with electric-blue contact flash |
-| Tejastra | Golden bolt; counters a boss's Tej orb | Solar lotus, sharp gold rays and bright central seal |
-| Mayastra | Reveals illusions and hidden paths; dulls the mirror | Faceted mirror shards and violet refraction accents |
-| Paramastra | Shared squad strike; answers Pralay | White-gold sun, vertical pillar and broad team-scale shock front |
+| Astra       | In-game role                                                         | Visual language                                                  |
+| ----------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Agniastra   | Fire wave; leaves burning ground and can spread fire                 | Phoenix/flame silhouette, ember stream, hot impact seal          |
+| Jalastra    | Torrential rain; extinguishes Agni fire and holds the sea tide low   | Curling wave, falling spray, cool blue-white rings               |
+| Vayuastra   | Moving whirlwind; lifts, carries and flings troopers                 | Rotating funnel, counter-moving wind bands, dust wake            |
+| Black Hole  | Pulls enemies and shots inward, then collapses                       | Dark event horizon, lensing/accretion ring, inward-moving motes  |
+| Naagastra   | Three homing serpents seek nearby foes                               | Three distinct serpent arcs and emerald contact crest            |
+| Shyenastra  | Clears hostile serpents/shots, crushes flyers and shields the caller | Broad eagle-wing silhouette, feather wake and sweeping ring      |
+| Chakram     | Discus chains through up to six foes and returns                     | Spinning eight-spoke discus and travelling gold trail            |
+| Vidyutastra | One of three forms: trident strike, spirit ally or fire rain         | Forked lightning signature with electric-blue contact flash      |
+| Tejastra    | Golden bolt; counters a boss's Tej orb                               | Solar lotus, sharp gold rays and bright central seal             |
+| Mayastra    | Reveals illusions and hidden paths; dulls the mirror                 | Faceted mirror shards and violet refraction accents              |
+| Paramastra  | Shared squad strike; answers Pralay                                  | White-gold sun, vertical pillar and broad team-scale shock front |
 
 ## What this pass changes
 

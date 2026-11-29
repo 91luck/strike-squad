@@ -97,7 +97,15 @@ function detonationCore(
     ctx.strokeStyle = i ? glow : '#ffffff';
     ctx.lineWidth = (i ? 2.2 : 3.2) * k;
     ctx.beginPath();
-    ctx.ellipse(x, y - 16 * k, rr, rr * 0.34, 0, i ? Math.PI * 0.08 : Math.PI * 1.08, i ? Math.PI * 1.82 : Math.PI * 2.88);
+    ctx.ellipse(
+      x,
+      y - 16 * k,
+      rr,
+      rr * 0.34,
+      0,
+      i ? Math.PI * 0.08 : Math.PI * 1.08,
+      i ? Math.PI * 1.82 : Math.PI * 2.88,
+    );
     ctx.stroke();
   }
 
@@ -138,7 +146,6 @@ function lightning(
   ctx.stroke();
 }
 
-
 /** A crisp, readable signature at the centre of every strike. The silhouette changes with the astra. */
 function drawSignature(
   ctx: Ctx,
@@ -162,10 +169,16 @@ function drawSignature(
 
   // Three concentric, broken rings create a deliberate focal point instead of a diffuse glow.
   for (let ring = 0; ring < 3; ring++) {
-    ctx.strokeStyle = ring === 1 ? '#ffffff' : (ring === 0 ? core : glow);
+    ctx.strokeStyle = ring === 1 ? '#ffffff' : ring === 0 ? core : glow;
     ctx.lineWidth = (ring === 1 ? 2.2 : 4 - ring) * k;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * (0.55 + ring * 0.23), nowMs / (ring % 2 ? -850 : 1100) + ring, nowMs / (ring % 2 ? -850 : 1100) + ring + Math.PI * (1.45 + ring * 0.12));
+    ctx.arc(
+      0,
+      0,
+      radius * (0.55 + ring * 0.23),
+      nowMs / (ring % 2 ? -850 : 1100) + ring,
+      nowMs / (ring % 2 ? -850 : 1100) + ring + Math.PI * (1.45 + ring * 0.12),
+    );
     ctx.stroke();
   }
 
@@ -217,7 +230,15 @@ function drawSignature(
     case 'vayu':
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
-        ctx.ellipse(0, 0, (18 + i * 9) * k, (8 + i * 5) * k, -0.35 + i * 0.3, nowMs / 400 + i, nowMs / 400 + i + Math.PI * 1.45);
+        ctx.ellipse(
+          0,
+          0,
+          (18 + i * 9) * k,
+          (8 + i * 5) * k,
+          -0.35 + i * 0.3,
+          nowMs / 400 + i,
+          nowMs / 400 + i + Math.PI * 1.45,
+        );
         ctx.stroke();
       }
       break;

@@ -27,6 +27,7 @@ import {
   type PlayerSnapshot,
   type SimEvent,
   type Snapshot,
+  finalArena,
 } from '@strikesquad/shared';
 import {
   POWER_COLOR,
@@ -280,7 +281,17 @@ const RANGED = new Set<string>([
 ]);
 const MELEE = new Set<string>(['rathi', 'pehlwan', 'gadadhar', 'dancer', 'drummer', 'imp']);
 const SINCE = new Set<string>(['archer', 'drummer', 'netter', 'slinger']);
-import { drawPainted, PAINTED, preloadPainted } from './painted';
+import {
+  ANIMATED,
+  clipSeconds,
+  drawAnimated,
+  drawPainted,
+  hasClip,
+  PAINTED,
+  preloadAnimated,
+  preloadPainted,
+  type Clip,
+} from './painted';
 import { drawGuardShell, drawOpenMark, drawShellBreak, GUARDED, WEAK_POINT } from './boss-tells';
 import { ASURA_LOOKS, drawAsuraFlyer, drawAsuraKing, drawAsuraWalker, type AsuraLook } from './asura-art';
 import {
@@ -492,6 +503,19 @@ const HD_FROM = 1.1;
 /** Astras shot up into the clouds (the bow tilts to the sky for them). */
 const SKY_ASTRAS: ReadonlySet<PowerKind> = new Set<PowerKind>(['jal', 'shyen', 'vidyut']);
 
+/**
+ * Frame-animated foes whose snapshot says when they strike (sim.ts snapshot `p`): gadadhar 1 = whirling his sword,
+ * mayavi 1 = casting, chakri 1 = firing its arm, netter/slinger = ticks since the strike began. Others are seen
+ * attacking by the shot they let fly (noteFoeShots).
+ */
+const ANIM_ATTACK: Record<string, (e: EnemySnapshot) => boolean> = {
+  gadadhar: (e) => e.p === 1,
+  mayavi: (e) => e.p === 1,
+  chakri: (e) => e.p === 1,
+  netter: (e) => e.p < 18,
+  slinger: (e) => e.p < 18,
+};
+
 export class Renderer {
   /** Swapped for an offscreen context while a boss is drawn for tinting (demon / void missions). */
   private ctx: CanvasRenderingContext2D;
@@ -534,6 +558,23 @@ export class Renderer {
   private readonly tint = new Map<string, HTMLCanvasElement>();
   private readonly white = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
   private seenBullets = new Set<number>();
+  /** Frame-animated foes: the clip each is playing and since when (ms), where it last stood, and the ones dying. */
+  private animState = new Map<
+    number,
+    {
+      clip: Clip;
+      since: number;
+      movedAt: number;
+      hitAt: number;
+      x: number;
+      y: number;
+      f: number;
+      kind: string;
+    }
+  >();
+  private foeShots = new Set<number>();
+  private foeShotAt = new Map<number, number>();
+  private dying: { kind: string; x: number; y: number; f: number; since: number }[] = [];
   private enemyPrevX = new Map<number, number>();
   private enemyPrevY = new Map<number, number>();
   /** Agnivan's set pieces, found in the level when it loads (see agnivanPieces). */
@@ -592,6 +633,7 @@ export class Renderer {
     preloadHeroSprites(HEROES.map((h) => h.id));
     preloadRigs([...HEROES.map((h) => `h${h.id}`), ...[...VILLAINS].map((k) => `v-${k}`)]);
     preloadPainted();
+    preloadAnimated();
     this.props = buildProps(this.lvl);
     this.resize();
   }
@@ -629,6 +671,10 @@ export class Renderer {
   // ------------------------------------------------------------ effects (driven by sim events)
 
   reset(): void {
+    this.animState.clear();
+    this.foeShots.clear();
+    this.foeShotAt.clear();
+    this.dying = [];
     this.particles = [];
     this.rings = [];
     this.floats = [];
@@ -975,8 +1021,9 @@ export class Renderer {
     const h = Math.max(1, this.canvas.clientHeight);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
-    // Short screens (phones in landscape): zoom in, so a soldier is ~45 px tall instead of ~25.
-    this.viewH = h < 520 ? 400 : FULL_H;
+    // The camera is close: a soldier and the foes he fights are big enough to read and to feel (a full-height view
+    // made them ~5% of the screen). Phones in landscape closer still. The camera follows vertically (follow()).
+    this.viewH = h < 520 ? 330 : 430;
     // Upright phones (console layout, a near-square view): zoom out a little so ~460 px of world fit across.
     if (h > w * 0.7) this.viewH = Math.min(FULL_H, Math.max(this.viewH, Math.round((460 * h) / w)));
     this.scale = this.canvas.height / this.viewH;
@@ -1321,6 +1368,8 @@ export class Renderer {
       this.ctx = lctx;
       try {
         for (const e of s.enemies) if (isBoss(e.k)) this.drawBossOf(e, s, o.nowMs);
+        this.noteFoeShots(s, o.nowMs);
+        this.drawDying(o.nowMs);
         for (const e of s.enemies) if (!isBoss(e.k)) this.drawEnemy(e, o.nowMs);
       } finally {
         this.ctx = ctx;
@@ -1332,6 +1381,8 @@ export class Renderer {
       ctx.restore();
     } else {
       for (const e of s.enemies) if (isBoss(e.k)) this.drawBossOf(e, s, o.nowMs);
+      this.noteFoeShots(s, o.nowMs);
+      this.drawDying(o.nowMs);
       for (const e of s.enemies) if (!isBoss(e.k)) this.drawEnemy(e, o.nowMs);
     }
     this.drawTrails(dt);
@@ -2510,6 +2561,77 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** A foe with real frames (painted.ts): walk, attack, stagger and idle picked from what it is doing. */
+  private drawAnimatedFoe(e: EnemySnapshot, nowMs: number, flash: boolean): boolean {
+    const st = this.animState.get(e.id);
+    const moved = st ? Math.hypot(e.x - st.x, e.y - st.y) > 0.05 : false;
+    const movedAt = moved ? nowMs : (st?.movedAt ?? 0);
+    const shotAt = this.foeShotAt.get(e.id) ?? -1e9;
+    const hitAt = flash ? nowMs : (st?.hitAt ?? -1e9);
+    // What it is doing: its own attack state where the snapshot carries one, else a shot it just let fly; a stagger
+    // for a moment after a hit; walking while it moves (snapshots come slower than frames, so for a moment after).
+    const rule = ANIM_ATTACK[e.k];
+    const attacking =
+      (rule ? rule(e) : false) || nowMs - shotAt < Math.max(400, clipSeconds(e.k, 'attack') * 1000);
+    const dizzy = e.k === 'gadadhar' && e.p === 2;
+    const clip: Clip = attacking
+      ? 'attack'
+      : dizzy || (nowMs - hitAt < 260 && hasClip(e.k, 'hit'))
+        ? 'hit'
+        : nowMs - movedAt < 160
+          ? 'walk'
+          : 'idle';
+    const since = st && st.clip === clip ? st.since : nowMs;
+    this.animState.set(e.id, { clip, since, movedAt, hitAt, x: e.x, y: e.y, f: e.f, kind: e.k });
+    // knocked back a step by the hit
+    const kick = nowMs - hitAt < 110 ? -e.f * 3 : 0;
+    return drawAnimated(this.ctx, e.k, e.x + kick, e.y, e.f, clip, (nowMs - since) / 1000, true, flash);
+  }
+
+  /** New enemy shots: the frame-animated foe that fired each plays its attack. */
+  private noteFoeShots(s: Snapshot, nowMs: number): void {
+    const seen = new Set<number>();
+    for (const b of s.bullets) {
+      if (b.e !== 1) continue;
+      seen.add(b.id);
+      if (this.foeShots.has(b.id)) continue;
+      let best: EnemySnapshot | null = null;
+      let bd = 70;
+      for (const e of s.enemies) {
+        if (!ANIMATED.has(e.k)) continue;
+        const d = Math.hypot(e.x - b.x, e.y - 24 - b.y);
+        if (d < bd) {
+          bd = d;
+          best = e;
+        }
+      }
+      if (best) this.foeShotAt.set(best.id, nowMs);
+    }
+    this.foeShots = seen;
+  }
+
+  /** A frame-animated foe was killed: it plays its death where it stood. True when it will (so no dissolve). */
+  enemyDied(id: number, kind: string): boolean {
+    const st = this.animState.get(id);
+    this.animState.delete(id);
+    this.foeShotAt.delete(id);
+    if (!st || !ANIMATED.has(kind) || !hasClip(kind, 'death')) return false;
+    this.dying.push({ kind, x: st.x, y: st.y, f: st.f, since: performance.now() });
+    return true;
+  }
+
+  /** The dying: their death frames, then the body lies a moment and fades. */
+  private drawDying(nowMs: number): void {
+    this.dying = this.dying.filter((d) => {
+      const t = (nowMs - d.since) / 1000;
+      const end = clipSeconds(d.kind, 'death');
+      const fade = t < end + 0.8 ? 1 : 1 - (t - end - 0.8) / 0.6;
+      if (fade <= 0) return false;
+      drawAnimated(this.ctx, d.kind, d.x, d.y, d.f, 'death', t, false, false, fade);
+      return true;
+    });
+  }
+
   /** A villain from its parts: walking as it moves, aiming at the nearest soldier, swinging when it strikes. */
   private drawVillain(e: EnemySnapshot, nowMs: number, flash: boolean): boolean {
     const key = `v-${e.k}`;
@@ -2577,6 +2699,7 @@ export class Renderer {
     const flash = e.h === 1;
     // the asura warriors (villain_rig.py → rig.ts): modelled and animated; the old drawing until their parts load
     // creatures painted whole (painted.ts): a hop, a breath or a wing beat; the old drawing until the atlas has loaded
+    if (ANIMATED.has(e.k) && this.drawAnimatedFoe(e, nowMs, flash)) return;
     if (PAINTED.has(e.k)) {
       const px = this.enemyPrevX.get(e.id) ?? e.x;
       const py = this.enemyPrevY.get(e.id) ?? e.y;
@@ -2780,7 +2903,14 @@ export class Renderer {
         phase: e.ph,
         heads: e.p,
         shirsha: e.ra >= 0 && BOSS_RULES[e.ra] === 'pralay',
-        ids: { tenfire: ATTACK.tenfire, moonblade: ATTACK.moonblade, meteors: ATTACK.meteors },
+        ids: {
+          tenfire: ATTACK.tenfire,
+          moonblade: ATTACK.moonblade,
+          meteors: ATTACK.meteors,
+          leap: ATTACK.leap,
+          cleave: ATTACK.cleave,
+        },
+        floor: this.lvl.arenas.length ? finalArena(this.lvl).floor : e.y,
       });
       return;
     }

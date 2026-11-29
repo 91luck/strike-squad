@@ -1862,7 +1862,10 @@ function renderHeroGrid(selected: number): void {
     b.setAttribute('aria-checked', String(id === selected));
     b.classList.toggle('locked', !open);
     b.classList.toggle('selected', id === selected);
-    b.setAttribute('aria-label', `${heroOf(id).name}${open ? '' : `, locked until level ${HERO_UNLOCK_LEVEL[id]}`}${id === selected ? ', selected' : ''}`);
+    b.setAttribute(
+      'aria-label',
+      `${heroOf(id).name}${open ? '' : `, locked until level ${HERO_UNLOCK_LEVEL[id]}`}${id === selected ? ', selected' : ''}`,
+    );
     const small = b.querySelector('small');
     const perk = heroOf(id).perk;
     if (small)

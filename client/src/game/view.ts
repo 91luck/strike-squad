@@ -375,11 +375,18 @@ export class MatchView {
         case 'ekill': {
           const boss = ev.kind === 'walker' || ev.kind === 'gunship' || ev.kind === 'boss';
           // Saga troopers dissolve into their host's light; machines and bosses still blow up.
-          if (!boss && isSagaId(r.level.id) && ev.kind !== 'turret' && ev.kind !== 'drone')
+          // a foe with death frames falls where it stood instead
+          if (r.enemyDied(ev.id, ev.kind)) {
+            /* its death plays in the renderer */
+          } else if (!boss && isSagaId(r.level.id) && ev.kind !== 'turret' && ev.kind !== 'drone')
             r.dissolve(ev.x, ev.y, reduce);
           else r.explosion(ev.x, ev.y, boss, reduce);
           this.sfx.play('explode');
           if (ev.by === this.meId) {
+            if (!reduce) {
+              this.hitStopUntil = performance.now() + 70;
+              r.shake(4);
+            }
             this.stats.kills++;
             r.floatText(ev.x, ev.y - 20, `+${ev.pts}`, '#fde047');
           }
@@ -932,6 +939,9 @@ export class MatchView {
     window.setTimeout(() => row.remove(), 5000);
   }
 
+  private hitStopUntil = 0;
+  private held: { frame: Snapshot; nowMs: number } | null = null;
+
   // ------------------------------------------------------------ per-frame
 
   draw(
@@ -943,6 +953,11 @@ export class MatchView {
   ): void {
     this.rememberNames(latest);
     for (const p of latest.players) this.heroIds.set(p.id, p.hr);
+    // Hit-stop: a kill of yours holds the picture for a few frames, so the blow lands (the game itself never stops).
+    if (performance.now() < this.hitStopUntil && this.held) {
+      frame = this.held.frame;
+      o = { ...o, nowMs: this.held.nowMs };
+    } else this.held = { frame, nowMs: o.nowMs };
     this.renderer.draw(frame, { ...o, reduceMotion: this.settings().reduceMotion, meId: this.meId });
     const me = latest.players.find((p) => p.id === this.meId);
     // Own gunfire sound follows the local trigger (no waiting for the server), at the weapon's real rate.
