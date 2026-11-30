@@ -827,6 +827,22 @@ const MAHAYUDDH: CourseDef = {
  * The last stretch before each boss: a section with a terrain the stage has not used yet and a crowd of its own
  * host, so the run to the boss is a climax and not a walk.
  */
+/**
+ * The senapati: a general of the stage's host, fought in an arena of its own before the last stretch, so a stage
+ * has a mini-boss halfway between its trial and its boss (an asura body with its own attack order, boss-styles.ts,
+ * drawn in the stage's own look, asura-art.ts). The fire-chase and the sea stages keep their run unbroken.
+ */
+const SENAPATI: Partial<Record<SagaId, { name: string; body: 'walker' | 'gunship'; art: Section['art'] }>> = {
+  'astra-3': { name: 'GARJAN RAKSHAS', body: 'gunship', art: 'shikhar' },
+  'astra-4': { name: 'VISH NAAG', body: 'walker', art: 'naglok' },
+  'astra-5': { name: 'CHHAYA ASUR', body: 'gunship', art: 'maya' },
+  'astra-6': { name: 'BHASMA PRET', body: 'walker', art: 'bhasm' },
+  'astra-7': { name: 'RAN BHAIRAV', body: 'walker', art: 'ranbhoomi' },
+  'astra-8': { name: 'CHAKRA VIMANA', body: 'gunship', art: 'chakra' },
+  'astra-9': { name: 'DWAND YODHA', body: 'walker', art: 'dwand' },
+  'astra-10': { name: 'SHESH DAITYA', body: 'walker', art: 'mahayuddh' },
+};
+
 const GAUNTLET: Partial<Record<SagaId, Section>> = {
   'astra-1': {
     zone: 'Angaar Tila',
@@ -989,6 +1005,16 @@ function fullStrength(def: CourseDef, climb = false): CourseDef {
   const id = def.id as SagaId;
   const gauntlet = GAUNTLET[id];
   if (gauntlet) sections.splice(sections.length - 1, 0, gauntlet);
+  const sena = SENAPATI[id];
+  if (sena)
+    sections.splice(sections.length - (gauntlet ? 2 : 1), 0, {
+      zone: sena.name.charAt(0) + sena.name.slice(1).toLowerCase(),
+      art: sena.art,
+      len: 34,
+      cp: true,
+      loot: '+4',
+      arena: { name: sena.name, room: 'classic', bosses: [sena.body], hp: 0.5 },
+    });
   // the trial goes right after the stage's rest stop (or halfway, if it has none)
   const trial = TRIAL[id];
   if (trial) {

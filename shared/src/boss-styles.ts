@@ -1,4 +1,4 @@
-import { type AttackId, type BossKind, type TrooperKind } from './config';
+import { ATTACK, type AttackId, type BossKind, type TrooperKind } from './config';
 
 /**
  * Boss styles (Astra Saga): every saga boss fights its own way.
@@ -36,6 +36,73 @@ const list: BossStyle[] = [
   // ---- 8 Chakra Durg fights its own boss (Suryakavach, `suryakavach`): no style here
   // ---- 9 Dwand Bhoomi fights its own boss (Jodasur, `jodasur`): no style here
   // ---- 10 Suvarna fights its own boss (Saptashir, `saptashir`): no style here
+  // ---- The senapatis: each stage's general, a mini-boss before the last stretch (saga.ts SENAPATI)
+  {
+    id: 'garjan-rakshas',
+    body: 'gunship',
+    cycles: [
+      [ATTACK.strafe, ATTACK.ring, ATTACK.missiles],
+      [ATTACK.bombs, ATTACK.spiral, ATTACK.missiles, ATTACK.summon],
+    ],
+  },
+  {
+    id: 'vish-naag',
+    body: 'walker',
+    cycles: [
+      [ATTACK.mg, ATTACK.charge, ATTACK.rain],
+      [ATTACK.charge, ATTACK.ring, ATTACK.stomp, ATTACK.leap],
+    ],
+    entry: 'U',
+  },
+  {
+    id: 'chhaya-asur',
+    body: 'gunship',
+    cycles: [
+      [ATTACK.missiles, ATTACK.blink, ATTACK.strafe],
+      [ATTACK.bombs, ATTACK.rain, ATTACK.strafe, ATTACK.blink],
+    ],
+  },
+  {
+    id: 'bhasma-pret',
+    body: 'walker',
+    cycles: [
+      [ATTACK.cannon, ATTACK.blink, ATTACK.stomp],
+      [ATTACK.leap, ATTACK.spiral, ATTACK.charge, ATTACK.cannon],
+    ],
+  },
+  {
+    id: 'ran-bhairav',
+    body: 'walker',
+    cycles: [
+      [ATTACK.charge, ATTACK.leap, ATTACK.mg],
+      [ATTACK.charge, ATTACK.rain, ATTACK.stomp, ATTACK.leap, ATTACK.cannon],
+    ],
+  },
+  {
+    id: 'chakra-vimana',
+    body: 'gunship',
+    cycles: [
+      [ATTACK.spiral, ATTACK.strafe, ATTACK.missiles],
+      [ATTACK.ring, ATTACK.bombs, ATTACK.missiles, ATTACK.summon],
+    ],
+  },
+  {
+    id: 'dwand-yodha',
+    body: 'walker',
+    cycles: [
+      [ATTACK.leap, ATTACK.cannon, ATTACK.charge],
+      [ATTACK.stomp, ATTACK.ring, ATTACK.leap, ATTACK.mg, ATTACK.charge],
+    ],
+  },
+  {
+    id: 'shesh-daitya',
+    body: 'walker',
+    cycles: [
+      [ATTACK.cannon, ATTACK.charge, ATTACK.rain],
+      [ATTACK.leap, ATTACK.spiral, ATTACK.stomp, ATTACK.cannon, ATTACK.ring],
+    ],
+    entry: 'U',
+  },
 ];
 
 export const BOSS_STYLES: Readonly<Record<string, BossStyle>> = Object.fromEntries(

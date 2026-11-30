@@ -6,7 +6,7 @@
  * Chandan Vatika at the rest stop. World coordinates.
  */
 
-import { bossReady, drawLimb, drawPart } from './boss3d';
+import { bossReady, drawLimb, drawPart, rigHead } from './boss3d';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -519,13 +519,23 @@ export function drawSaptashir(ctx: Ctx, x: number, y: number, nowMs: number, v: 
   ctx.stroke();
   // seven heads in a row over his shoulders: the middle one his own
   for (let i = 0; i < 7; i++) {
-    const hx = x - 54 + i * 18;
-    const hy = y - 192 + Math.abs(i - 3) * 5;
+    // painted and rigged: his own skull is the rig's (the middle one); the other six fan out round it like a
+    // crown, three either side
+    if (r3 && i === 3) continue;
+    const fan = (i - 3) * 0.5;
+    const own = rigHead('saptashir') ?? { x, y: y - 150 };
+    const hx = r3 ? own.x + Math.sin(fan) * 46 : x - 54 + i * 18;
+    const hy = r3 ? own.y - 8 - Math.cos(fan) * 26 : y - 192 + Math.abs(i - 3) * 5;
     // heads fall from the outside in: the last to stand is the middle
     const order = [3, 2, 4, 1, 5, 0, 6];
     const on = order.indexOf(i) < v.heads;
     if (r3) {
-      drawPart(ctx, 'saptashir', on ? 'head' : 'stump', hx, hy);
+      // (smaller than his own, so the crown frames his face instead of hiding it)
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.scale(0.72, 0.72);
+      drawPart(ctx, 'saptashir', on ? 'head' : 'stump', 0, 0);
+      ctx.restore();
       if (on && v.at === v.ids.tenfire && v.tt < v.wind)
         glow(ctx, hx, hy + 4, 10 + k * 8, 'rgba(249,115,22,0.6)');
       if (!on) glow(ctx, hx, hy + 2, 10 + Math.sin(t * 6 + i) * 3, 'rgba(250,204,21,0.5)');

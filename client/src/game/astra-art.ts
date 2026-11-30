@@ -283,9 +283,9 @@ export function drawAlight(ctx: Ctx, x: number, y: number, h: number, nowMs: num
 // ------------------------------------------------------------------ the bow (dhanush)
 
 /** How long the bow stays in the hero's hands after an astra is loosed. */
-export const BOW_MS = 800;
-/** The share of that time spent drawing the string, before the arrow goes. */
-const DRAW_PART = 0.25;
+export const BOW_MS = 1300;
+/** The share of that time spent drawing the string, before the arrow goes (astra-aahvaan.ts INVOKE). */
+const DRAW_PART = 0.55 / 1.3;
 
 export function bowShape(ctx: Ctx, pull: number, glow: string, arrow: number): void {
   // limbs: a recurve, belly forward (+x), tips curling back out
@@ -365,39 +365,20 @@ export function drawBow(
   glow: string,
   up: boolean,
 ): void {
+  // The arrow itself, its element and its flight are the aahvaan's (astra-aahvaan.ts, astra-baan.ts): the bow only
+  // draws, holds and hums. Always raised to the sky, where the arrow is sent.
+  void up;
   ctx.save();
   ctx.translate(Math.round(x + f * 13), Math.round(y - 25));
   ctx.scale(f, 1);
-  ctx.rotate(up ? -0.95 : -0.06);
+  ctx.rotate(-0.8);
   if (k < DRAW_PART) {
-    const d = k / DRAW_PART;
-    bowShape(ctx, 4 + 11 * d * (2 - d), glow, d);
+    const d = Math.min(1, k / (DRAW_PART * 0.8));
+    bowShape(ctx, 4 + 13 * d * (2 - d), glow, 0);
   } else {
     const r = (k - DRAW_PART) / (1 - DRAW_PART);
     // the string hums: a quick, dying swing either side of rest
     bowShape(ctx, Math.sin(r * 40) * 3 * Math.max(0, 1 - r * 3), glow, 0);
-    if (r < 0.5) {
-      const a = 1 - r / 0.5;
-      const head = 30 + r * 1500;
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createLinearGradient(head - 190, 0, head, 0);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(0.8, glow);
-      g.addColorStop(1, '#ffffff');
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(Math.max(10, head - 190), 0);
-      ctx.lineTo(head, 0);
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(Math.max(10, head - 60), 0);
-      ctx.lineTo(head, 0);
-      ctx.stroke();
-    }
   }
   ctx.restore();
 }

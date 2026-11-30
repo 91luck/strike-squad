@@ -1,7 +1,8 @@
 /**
  * The Paramastra, shown in four movements over the wind-up the simulation gives it (GAME_CONFIG.powers.param):
  *
- *   1. the loosing   a golden arrow leaves the caster's bow and climbs into the sky on a trail of fire;
+ *   1. the loosing   the caster draws a golden divya baan with a lotus of light opening in front of its head; loosed,
+ *                    it climbs into the sky on a trail of fire, the lotus leading it;
  *   2. the form      at the top it opens into Param's own weapon: rings of runes, a lotus of light, and the four
  *                    faces of Param looking out over the four directions, while the sky goes dark;
  *   3. the gathering the form folds into a single blazing spear pointing down; the ground below cracks and glows;
@@ -10,6 +11,8 @@
  *
  * World coordinates; additive light; paths and gradients only. The renderer adds the flash, shake and sparks.
  */
+
+import { baanTrail, divyaBaan, flight, lotus } from './astra-baan';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -30,6 +33,8 @@ function glow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
 }
 
 interface Show {
+  /** which way the caster faces */
+  f: 1 | -1;
   x: number;
   ground: number;
   start: number;
@@ -44,14 +49,14 @@ export class Paramastra {
   private show: Show | null = null;
 
   /** The call (the simulation's phase 0): the arrow is loosed. */
-  begin(x: number, ground: number, nowMs: number, windMs: number, range: number): void {
-    this.show = { x, ground, start: nowMs, windMs, strikeAt: 0, range };
+  begin(x: number, ground: number, nowMs: number, windMs: number, range: number, f: 1 | -1 = 1): void {
+    this.show = { f, x, ground, start: nowMs, windMs, strikeAt: 0, range };
   }
 
   /** The strike (phase 1). */
   strike(x: number, ground: number, nowMs: number): void {
     const s = this.show;
-    if (!s) this.show = { x, ground, start: nowMs - 2000, windMs: 2000, strikeAt: nowMs, range: 1150 };
+    if (!s) this.show = { f: 1, x, ground, start: nowMs - 2000, windMs: 2000, strikeAt: nowMs, range: 1150 };
     else s.strikeAt = nowMs;
   }
 
@@ -78,8 +83,8 @@ export class Paramastra {
     const e = nowMs - s.start;
     const apexY = camY + 110;
     const W = s.windMs;
-    const formIn = clamp01((e - W * 0.2) / (W * 0.35));
-    const fold = clamp01((e - W * 0.6) / (W * 0.38));
+    const formIn = clamp01((e - W * 0.42) / (W * 0.25));
+    const fold = clamp01((e - W * 0.68) / (W * 0.3));
     if (s.strikeAt || formIn <= 0) return;
     ctx.save();
     const cx = s.x;
@@ -164,21 +169,73 @@ export class Paramastra {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (!s.strikeAt) {
-      // 1. the arrow climbing
-      const climb = clamp01(e / (W * 0.25));
-      if (climb < 1) {
-        const ay = s.ground - 40 + (apexY - (s.ground - 40)) * ease(climb);
-        arrow(ctx, s.x, ay, -Math.PI / 2, 1);
-        // its trail
-        const g = ctx.createLinearGradient(0, ay, 0, s.ground - 40);
-        g.addColorStop(0, 'rgba(255,240,180,0.9)');
-        g.addColorStop(1, 'rgba(255,140,40,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(s.x - 3, ay, 6, s.ground - 40 - ay);
-        glow(ctx, s.x, s.ground - 30, 60 * (1 - climb), 'rgba(255,220,140,0.7)');
+      // 1. the loosing: drawn on the bow with the lotus opening at its head, then sent into the sky
+      const D = 550; // drawing the string (the bow in the hands is astra-art.ts drawBow)
+      const top = W * 0.45; // the arrow reaches the sky
+      const aimA = 0.8;
+      const aim = { x: s.f * Math.cos(aimA), y: -Math.sin(aimA) };
+      const draw = ease(clamp01(e / (D * 0.8)));
+      const bow = { x: s.x + s.f * 13, y: s.ground - 25 };
+      const nock = { x: bow.x - aim.x * (4 + 13 * draw), y: bow.y - aim.y * (4 + 13 * draw) };
+      const apex = { x: s.x, y: apexY + 30 };
+      const ctrl = { x: nock.x + aim.x * 40, y: (nock.y + apex.y) / 2 };
+      const len = 40 + 34 * draw;
+      const core = '#fff7d6';
+      const gold = '#fbbf24';
+      if (e < D) {
+        // a ring of gold on the ground at the caster's feet
+        ctx.strokeStyle = `rgba(253,224,71,${0.7 * draw})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.ground - 1, 30 + 20 * draw, 7 + 4 * draw, 0, 0, TAU);
+        ctx.stroke();
+        glow(ctx, s.x, s.ground - 6, 70 * draw, 'rgba(255,214,120,0.5)');
+        const tip = { x: nock.x + aim.x * (len + 10), y: nock.y + aim.y * (len + 10) };
+        ctx.globalCompositeOperation = 'source-over';
+        divyaBaan(ctx, 'param', nock.x, nock.y, Math.atan2(aim.y, aim.x), len, draw, core, gold, t, 7);
+        lotus(ctx, tip.x, tip.y, 10 + 22 * draw, Math.atan2(aim.y, aim.x), draw, draw, t);
+        ctx.globalCompositeOperation = 'lighter';
+      } else if (e < top + 300) {
+        const u = ease(clamp01((e - D) / (top - D)));
+        const fade = 1 - clamp01((e - top) / 300);
+        baanTrail(ctx, 'param', nock, ctrl, apex, u, fade, 1.3, core, gold, t, 7);
+        // fire falling off the trail like a comet
+        if (e < top) {
+          const q = flight(nock, ctrl, apex, u);
+          const back = { x: q.x - Math.cos(q.ang) * len, y: q.y - Math.sin(q.ang) * len };
+          ctx.globalCompositeOperation = 'source-over';
+          divyaBaan(ctx, 'param', back.x, back.y, q.ang, len, 1, core, gold, t, 7);
+          lotus(ctx, q.x + Math.cos(q.ang) * 10, q.y + Math.sin(q.ang) * 10, 32 + 8 * u, q.ang, 1, 1, t);
+          ctx.globalCompositeOperation = 'lighter';
+        } else {
+          // the lotus opens wide over the field as it arrives, and the form is born out of it
+          const o = clamp01((e - top) / 300);
+          ctx.globalCompositeOperation = 'source-over';
+          lotus(ctx, apex.x, apex.y + 40 * (1 - o), 40 + 90 * ease(o), -Math.PI / 2, 1, 1 - o, t);
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, apex.x, apex.y, 200 * o, `rgba(255,240,200,${0.9 * (1 - o)})`);
+        }
+      }
+      // 2b. while the form hangs in the sky, burning arrows of fire rain across its reach
+      const rainOn = clamp01((e - top) / (W * 0.2));
+      if (rainOn > 0) {
+        for (let i = 0; i < 26; i++) {
+          const life = ((e / 1000) * (0.9 + hash(i) * 0.6) + hash(i + 40)) % 1;
+          const fx = s.x + (hash(i + 3) - 0.5) * s.range * 1.3 + life * 60 * (hash(i + 5) - 0.5);
+          if (fx < camX - 60 || fx > camX + viewW + 60) continue;
+          const fy = apexY + 40 + life * (s.ground - apexY - 40);
+          const a = rainOn * Math.sin(life * Math.PI);
+          const g = ctx.createLinearGradient(fx, fy - 70, fx, fy);
+          g.addColorStop(0, 'rgba(255,140,40,0)');
+          g.addColorStop(1, `rgba(255,230,160,${a})`);
+          ctx.fillStyle = g;
+          ctx.fillRect(fx - 2, fy - 70, 4, 70);
+          glow(ctx, fx, fy, 14, `rgba(255,200,120,${a})`);
+          if (life > 0.93) glow(ctx, fx, s.ground - 6, 40, `rgba(255,150,60,${(1 - life) * 12})`);
+        }
       }
       // 3. the spear forming out of the fold, and the ground waking below
-      const fold = clamp01((e - W * 0.6) / (W * 0.38));
+      const fold = clamp01((e - W * 0.68) / (W * 0.3));
       if (fold > 0) {
         const len = 60 + 220 * ease(fold);
         spear(ctx, s.x, apexY + 30, len, fold, t);
@@ -224,11 +281,11 @@ export class Paramastra {
     // the pillar of light
     const p = clamp01(1 - (d - 100) / 1000);
     if (d > 100 && p > 0) {
-      const w = 40 + 140 * p;
+      const w = 30 + 70 * p;
       const g = ctx.createLinearGradient(s.x - w, 0, s.x + w, 0);
       g.addColorStop(0, 'rgba(255,220,120,0)');
       g.addColorStop(0.35, `rgba(255,236,170,${0.8 * p})`);
-      g.addColorStop(0.5, `rgba(255,255,255,${p})`);
+      g.addColorStop(0.5, `rgba(255,255,255,${0.85 * p})`);
       g.addColorStop(0.65, `rgba(255,236,170,${0.8 * p})`);
       g.addColorStop(1, 'rgba(255,220,120,0)');
       ctx.fillStyle = g;
@@ -240,8 +297,8 @@ export class Paramastra {
     if (fade > 0) {
       const R = 60 + 260 * ease(dome);
       const g = ctx.createRadialGradient(s.x, s.ground, R * 0.2, s.x, s.ground, R);
-      g.addColorStop(0, `rgba(255,255,230,${0.9 * fade})`);
-      g.addColorStop(0.45, `rgba(255,170,60,${0.7 * fade})`);
+      g.addColorStop(0, `rgba(255,200,120,${0.45 * fade})`);
+      g.addColorStop(0.45, `rgba(240,90,30,${0.4 * fade})`);
       g.addColorStop(1, 'rgba(200,60,20,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -251,7 +308,7 @@ export class Paramastra {
         const k = clamp01((d - i * 140) / 900);
         if (k <= 0 || k >= 1) continue;
         const r = s.range * ease(k);
-        ctx.strokeStyle = `rgba(255,${230 - i * 40},${160 - i * 40},${(1 - k) * 0.9})`;
+        ctx.strokeStyle = `rgba(255,${230 - i * 40},${160 - i * 40},${(1 - k) * 0.6})`;
         ctx.lineWidth = 10 * (1 - k) + 2;
         ctx.beginPath();
         ctx.ellipse(s.x, s.ground - 4, r, 26 * (1 - k) + 8, 0, Math.PI, TAU);
@@ -269,10 +326,55 @@ export class Paramastra {
         }
       }
     }
-    // the white-out
-    const white = clamp01(1 - d / 260);
+    // tabahi: columns of fire erupting one after another along its whole reach, rocks thrown into the air
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 ? 1 : -1;
+      const reach = ((Math.floor(i / 2) + 1) / 8) * s.range * 0.95;
+      const at = 120 + (reach / s.range) * 700;
+      const q = clamp01((d - at) / 700);
+      if (q <= 0 || q >= 1) continue;
+      const fx = s.x + side * reach;
+      if (fx < camX - 80 || fx > camX + viewW + 80) continue;
+      const h = (160 + hash(i) * 140) * Math.sin(q * Math.PI);
+      const w = 26 + hash(i + 2) * 18;
+      const g = ctx.createLinearGradient(0, s.ground - h, 0, s.ground);
+      g.addColorStop(0, 'rgba(255,90,20,0)');
+      g.addColorStop(0.4, `rgba(240,100,30,${0.6 * (1 - q)})`);
+      g.addColorStop(1, `rgba(255,190,110,${0.8 * (1 - q)})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(fx - w, s.ground);
+      ctx.quadraticCurveTo(fx - w * 0.3, s.ground - h * 0.6, fx, s.ground - h);
+      ctx.quadraticCurveTo(fx + w * 0.3, s.ground - h * 0.6, fx + w, s.ground);
+      ctx.fill();
+      glow(ctx, fx, s.ground - 10, 70, `rgba(255,170,80,${0.6 * (1 - q)})`);
+    }
+    const rocks = clamp01(d / 1500);
+    if (rocks < 1) {
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 28; i++) {
+        const vx = (hash(i + 11) - 0.5) * 900;
+        const vy = -300 - hash(i + 13) * 500;
+        const tt = d / 1000;
+        const rx = s.x + (hash(i + 17) - 0.5) * 120 + vx * tt;
+        const ry = s.ground - 10 + vy * tt + 900 * tt * tt;
+        if (ry > s.ground + 10) continue;
+        const sz = 3 + hash(i + 19) * 7;
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(tt * (4 + i));
+        ctx.fillStyle = '#2a1d16';
+        ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.fillStyle = `rgba(255,140,60,${1 - rocks})`;
+        ctx.fillRect(-sz / 2, -sz / 2, sz / 2, sz / 2);
+        ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+    }
+    // a short flash of light, never a blank screen
+    const white = clamp01(1 - d / 180);
     if (white > 0) {
-      ctx.fillStyle = `rgba(255,252,235,${0.75 * white})`;
+      ctx.fillStyle = `rgba(255,252,235,${0.3 * white})`;
       ctx.fillRect(camX - 10, camY - 10, viewW + 20, viewH + 20);
     }
     // afterwards: embers rising and smoke columns over the scorched ground
@@ -282,10 +384,13 @@ export class Paramastra {
       for (let i = 0; i < 7; i++) {
         const sx = s.x + (i - 3) * 70 + Math.sin(t + i) * 10;
         const life = after;
-        ctx.fillStyle = `rgba(60,52,48,${0.45 * (1 - life)})`;
-        ctx.beginPath();
-        ctx.arc(sx, s.ground - 30 - life * 200 - (i % 3) * 30, 26 + life * 50, 0, TAU);
-        ctx.fill();
+        const sy = s.ground - 30 - life * 200 - (i % 3) * 30;
+        const sr = 26 + life * 50;
+        const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        sg.addColorStop(0, `rgba(40,32,30,${0.5 * (1 - life)})`);
+        sg.addColorStop(1, 'rgba(40,32,30,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
       }
       ctx.fillStyle = `rgba(30,20,15,${0.5 * (1 - after)})`;
       ctx.beginPath();
@@ -301,33 +406,6 @@ export class Paramastra {
     }
     ctx.restore();
   }
-}
-
-/** The paramastra arrow: a long golden shaft with a four-bladed head, pointing along `a`. */
-function arrow(ctx: Ctx, x: number, y: number, a: number, k: number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(a);
-  glow(ctx, 0, 0, 34 * k, 'rgba(255,230,150,0.8)');
-  ctx.fillStyle = '#fde68a';
-  ctx.fillRect(-46, -1.5, 46, 3);
-  ctx.fillStyle = '#fffbeb';
-  ctx.beginPath();
-  ctx.moveTo(16, 0);
-  ctx.lineTo(0, -7);
-  ctx.lineTo(4, 0);
-  ctx.lineTo(0, 7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#f59e0b';
-  ctx.beginPath();
-  ctx.moveTo(-40, 0);
-  ctx.lineTo(-50, -6);
-  ctx.lineTo(-46, 0);
-  ctx.lineTo(-50, 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
 }
 
 /** The weapon folded to its point: a blazing spear `len` long hanging point-down from (x, top). */

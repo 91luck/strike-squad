@@ -33,7 +33,8 @@ describe('Suvarna layout', () => {
   const L = getMission('astra-10');
   it("burning Suvarna: Meghbaan's arrows, its own rakshasas, Hansvimaan, and Saptashir with pralay", () => {
     expect(L.own && L.megh).toBe(true);
-    expect(L.gates).toHaveLength(0);
+    // one gate only: the senapati's arena (the mini-boss halfway), which opens when he falls
+    expect(L.gates).toHaveLength(1);
     expect(L.arenas.filter((a) => !a.boss)).toHaveLength(0);
     expect(new Set(L.enemies.map((e) => e.kind))).toEqual(new Set(['mashaal', 'mayavi', 'nidrasur']));
     expect(L.plats.filter((p) => p.kind === 'vimana')).toHaveLength(1);

@@ -986,7 +986,8 @@ export function withRests(def: CourseDef): CourseDef {
     if (!s.arena || !next) return;
     // with a wall of fire still ahead the stop offers rain, so nobody trades their rain away just before it
     const fireAhead = def.sections.slice(i + 1).some((q) => q.fire?.length);
-    const astra = fireAhead ? ' w16*' : letters.length ? ` ${letters[n++ % letters.length]}16*` : '';
+    // (a stage that hands out no astra of its own still offers one: agni)
+    const astra = fireAhead ? ' w16*' : ` ${letters.length ? letters[n++ % letters.length] : 'a'}16*`;
     out.push({
       zone: 'Ashram',
       art: s.art,

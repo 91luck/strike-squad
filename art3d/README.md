@@ -168,3 +168,19 @@ into frames (ground line and watermark dropped), inked, and packed into `client/
 `ANIMS` maps rows/frames to clips: idle, walk, attack, hit, death. painted.ts `drawAnimated` plays them; the renderer
 picks the clip from the foe's state and plays the death where it fell. First one: gadadhar = the red knight
 (`knight.png`; his whirl is the attack clip, his dizzy spell the hit clip).
+
+## Boss redraw (bosses_redraw.png)
+
+`art3d/ai/bosses_redraw.png` is a cleaner redraw of the ten saga bosses (2 x 5 grid, green background). The bodies of
+aandhi, vishdhar, raakhasur, maniyodha, suryakavach, jodasur and saptashir in `client/src/assets/bosses3d/` were
+replaced from it: each cell keyed off the green, small specks dropped, gaps between limbs closed with ink, scaled to
+the old body's height above its feet, pivot at the feet. The other parts (face, head, arm, boulder, gate) are kept.
+vriksha, chhaya and darpan keep their old bodies (the redraw has floating limbs or is too small for them).
+
+## Boss rigs (rig_build.py)
+
+Every saga boss is now a puppet of pieces: `art3d/ai/rig/<boss>-parts.*` (Gemini parts sheets, green background) are
+cut by `art3d/rig_build.py` (component labels chosen per boss in `CFG`; `rig_label.py` draws the numbered boxes) and
+added to `client/src/assets/bosses3d/<boss>.webp/json` as `rig_*` parts plus a `rig` block (joints, ground, draw
+order). `boss3d.ts` draws a rigged boss whenever its body is asked for: legs stride, the weapon arm winds up and
+swings, head, cloak and tail follow. A torso drawn with an empty black arm socket gets the back arm placed over it.

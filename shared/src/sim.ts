@@ -6526,14 +6526,15 @@ export class Sim {
     for (let i = 0; i < n; i++) {
       const seg = (x1 - x0) / n;
       let x = x0 + seg * i + seg * (0.15 + 0.7 * rng.range(0, 1));
-      // never in a rest stop or on an arena's doorstep
-      for (const r of this.level.rests) if (x > r.x0 - 250 && x < r.x1 + 250) x = r.x1 + 260;
-      for (const a of this.level.arenas) if (x > a.trigger - 300 && x < a.right + 200) x = a.right + 220;
-      // a surprise pushed past a rest stop must not land on (or behind) the next one's spot
+      // never in a rest stop or on an arena's doorstep (a rest stop follows an arena, so push until clear of both),
+      // and a surprise pushed past a rest stop must not land on (or behind) the one before it
       const prev = out[out.length - 1];
-      if (prev && x < prev.x + 400) {
-        x = prev.x + 400;
+      if (prev && x < prev.x + 400) x = prev.x + 400;
+      for (let k = 0; k < 6; k++) {
+        const x0 = x;
         for (const r of this.level.rests) if (x > r.x0 - 250 && x < r.x1 + 250) x = r.x1 + 260;
+        for (const a of this.level.arenas) if (x > a.trigger - 300 && x < a.right + 200) x = a.right + 220;
+        if (x === x0) break;
       }
       if (x > x1) continue;
       // nothing twice in one run while the stage has others left

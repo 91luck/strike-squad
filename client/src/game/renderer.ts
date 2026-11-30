@@ -96,7 +96,8 @@ import {
 } from './astra-art';
 import { AstraCinema } from './astra-cine';
 import { CutIn } from './cutin';
-import { AstraShow, CLOSE } from './astra-aahvaan';
+import { AstraShow, BURST_MS } from './astra-aahvaan';
+import { bossDrawnHeight, setBossMotion, type BossMotion } from './boss3d';
 import { drawRide, drawRideBar, drawStand, seatOf, warmRide } from './mount-art';
 import { THEME_IDS } from '../game3d/theme-ids';
 import type { World3D } from '../game3d/world3d';
@@ -535,6 +536,10 @@ export class Renderer {
   private viewH = FULL_H;
   private camX = 0;
   private camY = 0;
+  /** The view height the camera keeps outside boss fights (resize()). */
+  private baseViewH = 430;
+  /** The view height a boss on screen asks for, so the whole of it fits (updateCamera()); 0 when none. */
+  private bossZoomH = 0;
   private camReady = false;
   private lastDraw = 0;
   private reduce = false;
@@ -617,6 +622,8 @@ export class Renderer {
   private fireRuns: FireRun[] = [];
   /** The bow in a hero's hands just after loosing an astra (by player id). */
   private bows = new Map<string, { born: number; kind: PowerKind }>();
+  /** Which way each soldier faced last frame (the paramastra is drawn on the caster's bow). */
+  private facing = new Map<string, 1 | -1>();
   private pillar: { x: number; ground: number; life: number; strike: boolean } | null = null;
   private dark = 0;
   private darkTarget = 0;
@@ -695,6 +702,7 @@ export class Renderer {
     this.winds = [];
     this.fireRuns = [];
     this.bows.clear();
+    this.bossMove.clear();
     this.pillar = null;
     this.dark = this.darkTarget = 0;
     this.lastTrail.clear();
@@ -1023,9 +1031,11 @@ export class Renderer {
     this.canvas.height = Math.round(h * this.dpr);
     // The camera is close: a soldier and the foes he fights are big enough to read and to feel (a full-height view
     // made them ~5% of the screen). Phones in landscape closer still. The camera follows vertically (follow()).
-    this.viewH = h < 520 ? 330 : 430;
+    this.baseViewH = h < 520 ? 330 : 430;
     // Upright phones (console layout, a near-square view): zoom out a little so ~460 px of world fit across.
-    if (h > w * 0.7) this.viewH = Math.min(FULL_H, Math.max(this.viewH, Math.round((460 * h) / w)));
+    if (h > w * 0.7) this.baseViewH = Math.min(FULL_H, Math.max(this.baseViewH, Math.round((460 * h) / w)));
+    // a boss fight keeps its own zoom across a resize (updateCamera eases it)
+    this.viewH = Math.max(this.baseViewH, this.bossZoomH);
     this.scale = this.canvas.height / this.viewH;
     this.viewW = this.canvas.width / this.scale;
     this.ctx.imageSmoothingEnabled = false;
@@ -1511,15 +1521,32 @@ export class Renderer {
     s?: Snapshot,
   ): void {
     const W = levelWidth(this.level);
+    // Boss fights: the camera pulls back until the whole boss fits with room over its head (a big painted boss was
+    // cut off at the top of a close phone view), and comes back in when it is gone.
+    const near = me ?? players[0];
+    let want = 0;
+    if (near && s)
+      for (const e of s.enemies) {
+        if (!isBoss(e.k) || Math.abs(e.x - near.x) > this.baseViewH * 2.2) continue;
+        want = Math.max(want, Math.min(FULL_H, bossDrawnHeight(e.k) + 150));
+      }
+    const target = Math.max(this.baseViewH, want);
+    if (Math.abs(target - this.viewH) > 0.5) {
+      this.viewH += (target - this.viewH) * Math.min(1, dt * 2.5);
+      this.scale = this.canvas.height / this.viewH;
+      this.viewW = this.canvas.width / this.scale;
+    }
+    this.bossZoomH = want;
     let tx: number;
     let ty: number;
     if (me) {
       // Phones: the jump and fire buttons cover the right third, so the soldier runs further left and the next
       // ledge (and the gap before it) lands in the open middle of the screen.
-      const phone = this.viewH < FULL_H;
+      const phone = this.baseViewH < FULL_H;
       tx = me.x - this.viewW * (phone ? 0.3 : 0.4) + (me.st === 0 ? me.f * (phone ? 50 : 60) : 0);
       // Phones show less of the world (and thumbs cover its bottom corners): the soldier sits a little higher.
-      ty = me.y - this.viewH * (this.viewH < FULL_H ? 0.68 : 0.78);
+      // (in a boss fight the floor sits lower, so a towering boss has room under the top of the screen)
+      ty = me.y - this.viewH * (want > 0 ? 0.86 : phone ? 0.68 : 0.78);
       // Over the sea, always show the water under the soldier: the next stone, the gap and the tide are what a
       // jump is judged by. (Never at the cost of the soldier: keep at least 110 px of sky above them.)
       if (s?.wy !== undefined) ty = Math.max(ty, Math.min(s.wy + 56 - this.viewH, me.y - 110));
@@ -2225,6 +2252,7 @@ export class Renderer {
   private drawBows(players: PlayerSnapshot[], nowMs: number, slung: boolean): void {
     const todo: (() => void)[] = [];
     for (const p of players) {
+      this.facing.set(p.id, p.f < 0 ? -1 : 1);
       if (p.st !== 0 || p.x < this.camX - 80 || p.x > this.camX + this.viewW + 80) continue;
       const bow = this.bows.get(p.id);
       const k = bow ? (nowMs - bow.born) / BOW_MS : 2;
@@ -2889,7 +2917,154 @@ export class Renderer {
 
   // ------------------------------------------------------------ bosses
 
+  /** Each boss's body motion between frames (bossMotion()). */
+  private bossMove = new Map<
+    number,
+    { x: number; at: number; vx: number; phase: number; hitAt: number; h: number; ph: number; phAt: number }
+  >();
+
+  /**
+   * How a painted boss moves this frame (boss3d.ts puppet): walking legs from how fast it is moving, a wind-up lean
+   * back and a lunge through the blow from its attack clock, a recoil when it is hit, breathing always.
+   */
+  private bossMotion(e: EnemySnapshot, nowMs: number): BossMotion {
+    let m = this.bossMove.get(e.id);
+    if (!m) {
+      m = { x: e.x, at: nowMs, vx: 0, phase: 0, hitAt: -1e9, h: 0, ph: e.ph, phAt: -1e9 };
+      this.bossMove.set(e.id, m);
+    }
+    const dt = Math.min(0.1, Math.max(0, (nowMs - m.at) / 1000));
+    if (dt > 0) {
+      const v = (e.x - m.x) / dt;
+      m.vx += (v - m.vx) * Math.min(1, dt * 8);
+      m.phase += (Math.abs(m.vx) * dt) / 14;
+      m.x = e.x;
+      m.at = nowMs;
+    }
+    if (e.h === 1 && m.h === 0) m.hitAt = nowMs;
+    m.h = e.h;
+    const H = Math.max(80, bossDrawnHeight(e.k));
+    const wind = Math.round((ATTACK_WINDUP[e.at] ?? 0) * GAME_CONFIG.tickRate);
+    let lean = 0;
+    let crouch = 0;
+    let swing = 0;
+    if (e.at !== ATTACK.none && e.hp > 0) {
+      swing = e.tt < wind ? -(wind > 0 ? e.tt / wind : 1) : Math.min(1, (e.tt - wind) / 9);
+      if (swing >= 1) swing = 0;
+      if (e.tt < wind) {
+        // anticipation: drawn back and sinking, deeper the nearer the blow
+        const w = wind > 0 ? e.tt / wind : 1;
+        lean = -0.12 * H * w;
+        crouch = 0.55 * w;
+      } else {
+        // the blow: thrown through, then settling
+        const r = (e.tt - wind) / 9;
+        lean = r < 1 ? 0.18 * H * (1 - r) ** 2 + 0.02 * H : 0.02 * H;
+        crouch = r < 0.4 ? 0.35 * (1 - r / 0.4) : 0;
+      }
+      lean *= e.f;
+    }
+    const hit = Math.max(0, 1 - (nowMs - m.hitAt) / 220);
+    return {
+      boss: e.k,
+      t: nowMs / 1000 + e.id,
+      phase: m.phase,
+      stride: Math.min(1, Math.abs(m.vx) / 50),
+      lean,
+      crouch,
+      recoil: -e.f * hit * hit * 0.05 * H,
+      face: e.f,
+      swing,
+    };
+  }
+
   private drawBossOf(e: EnemySnapshot, s: Snapshot, nowMs: number): void {
+    const motion = this.bossMotion(e, nowMs);
+    this.bossTells(e, nowMs);
+    setBossMotion(motion);
+    try {
+      this.drawBossArt(e, s, nowMs);
+    } finally {
+      setBossMotion(null);
+    }
+  }
+
+  /**
+   * What every boss tells you before it hurts you, behind its own art: a red light gathering behind it and a ring
+   * on the ground growing through the wind-up of an attack; a burning aura once it is in a later phase (it is
+   * angry now); and, the moment it changes phase, a burst of light, a shockwave and a shake.
+   */
+  private bossTells(e: EnemySnapshot, nowMs: number): void {
+    const m = this.bossMove.get(e.id);
+    if (!m || e.hp <= 0) return;
+    const ctx = this.ctx;
+    const H = Math.max(80, bossDrawnHeight(e.k));
+    if (e.ph > m.ph) {
+      m.phAt = nowMs;
+      this.flash('#fca5a5', 0.3);
+      if (!this.reduce) this.shake(14);
+      for (let i = 0; i < 3; i++)
+        this.rings.push({
+          x: e.x,
+          y: e.y - H * 0.45,
+          r: 20 + i * 40,
+          life: 0.5 + i * 0.15,
+          max: 0.8,
+          color: '#fecaca',
+        });
+      this.spark(e.x, e.y - H * 0.5, '#fca5a5', 30, this.reduce, 360);
+    }
+    m.ph = e.ph;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // the change of phase: a pillar of light round it for a moment
+    const ch = 1 - (nowMs - m.phAt) / 1400;
+    if (ch > 0) {
+      const g = ctx.createLinearGradient(e.x - H * 0.4, 0, e.x + H * 0.4, 0);
+      g.addColorStop(0, 'rgba(255,80,60,0)');
+      g.addColorStop(0.5, `rgba(255,200,180,${0.6 * ch})`);
+      g.addColorStop(1, 'rgba(255,80,60,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(e.x - H * 0.4, e.y - H * 1.4, H * 0.8, H * 1.4);
+    }
+    // enraged in a later phase: embers of light rising round its feet, a slow red pulse behind it
+    if (e.ph >= 2) {
+      const pulse = 0.5 + 0.5 * Math.sin(nowMs / 260);
+      const r = H * (0.55 + 0.06 * pulse);
+      const g = ctx.createRadialGradient(e.x, e.y - H * 0.5, 0, e.x, e.y - H * 0.5, r);
+      g.addColorStop(0, `rgba(255,60,40,${0.22 + 0.12 * pulse})`);
+      g.addColorStop(1, 'rgba(255,60,40,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(e.x - r, e.y - H * 0.5 - r, r * 2, r * 2);
+      for (let i = 0; i < 10; i++) {
+        const life = (nowMs / 1400 + i / 10) % 1;
+        const ex = e.x + Math.sin(i * 7.3 + nowMs / 900) * H * 0.3;
+        const ey = e.y - life * H * 0.9;
+        ctx.fillStyle = `rgba(255,${120 + (i % 3) * 40},60,${1 - life})`;
+        ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
+      }
+    }
+    // the wind-up of an attack: light gathering behind it, a warning ring growing on the ground ahead
+    const wind = Math.round((ATTACK_WINDUP[e.at] ?? 0) * GAME_CONFIG.tickRate);
+    if (e.at !== ATTACK.none && wind > 0 && e.tt < wind) {
+      const w = e.tt / wind;
+      const blink = 0.6 + 0.4 * Math.sin(nowMs / 55);
+      const r = H * (0.35 + 0.35 * w);
+      const g = ctx.createRadialGradient(e.x, e.y - H * 0.55, 0, e.x, e.y - H * 0.55, r);
+      g.addColorStop(0, `rgba(255,90,60,${0.5 * w * blink})`);
+      g.addColorStop(1, 'rgba(255,90,60,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(e.x - r, e.y - H * 0.55 - r, r * 2, r * 2);
+      ctx.strokeStyle = `rgba(255,70,50,${0.35 + 0.5 * w * blink})`;
+      ctx.lineWidth = 2 + 2 * w;
+      ctx.beginPath();
+      ctx.ellipse(e.x + e.f * H * 0.25, e.y - 2, H * (0.2 + 0.45 * w), 6 + 6 * w, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawBossArt(e: EnemySnapshot, s: Snapshot, nowMs: number): void {
     const w = GAME_CONFIG.enemies[e.k as 'walker'].width;
     if (e.x + w < this.camX - 60 || e.x - w > this.camX + this.viewW + 60) return;
     const faction = this.lvl.faction;
@@ -4319,9 +4494,9 @@ export class Renderer {
       this.show.play(ev.kind, ev.x, ev.y, ev.f, now, mine, hero);
       // the astra's creature (phoenix, cobra, eagle…) rises as the one arrow becomes a thousand (your own call
       // after its close shot)
-      this.cine.add(ev.kind, ev.x, ev.y, ev.f, now + 550 + (mine ? CLOSE * 1000 : 0), true);
+      this.cine.add(ev.kind, ev.x, ev.y, ev.f, now + BURST_MS, true);
     }
-    this.bows.set(ev.id, { born: performance.now() + (mine ? CLOSE * 1000 : 0), kind: ev.kind });
+    this.bows.set(ev.id, { born: performance.now(), kind: ev.kind });
     this.rings.push({ x: ev.x, y: cy, r: 6, life: 0.4, max: 0.4, color: hi });
     this.spark(ev.x + ev.f * 16, cy, lo, 12, reduce, 220);
     if (ev.kind === 'naga' || ev.kind === 'chakram') {
@@ -4379,14 +4554,23 @@ export class Renderer {
   paramEffect(ev: Extract<SimEvent, { e: 'param' }>, reduce: boolean): void {
     const B = GAME_CONFIG.powers.param;
     if (ev.phase === 0) {
-      this.paramastra.begin(ev.x, ev.y, performance.now(), B.windupSec * 1000, B.range);
+      this.paramastra.begin(
+        ev.x,
+        ev.y,
+        performance.now(),
+        B.windupSec * 1000,
+        B.range,
+        this.facing.get(ev.id) ?? 1,
+      );
+      // the caster raises the bow and draws the paramastra's arrow (paramastra-art.ts draws the arrow itself)
+      this.bows.set(ev.id, { born: performance.now(), kind: 'tej' });
       this.darkTarget = 1;
       if (!reduce) this.shake(4);
       return;
     }
     this.darkTarget = 0;
     this.paramastra.strike(ev.x, ev.y, performance.now());
-    this.flash('#fff7cc', 0.5);
+    this.flash('#fff7cc', 0.25);
     if (!reduce) this.shake(26);
     for (let k = 0; k < (reduce ? 6 : 30); k++) {
       const x = this.camX + Math.random() * this.viewW;
