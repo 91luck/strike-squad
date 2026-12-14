@@ -3850,3 +3850,111 @@ body {
 ::-webkit-scrollbar-track {
   background: rgba(255,255,255,.04);
 }
+
+
+/* ---------------------------------------------------------------
+   Soul pass: stage structure, lobby and results refinement
+   --------------------------------------------------------------- */
+.saga-bar {
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 213, 132, 0.12);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(24, 32, 59, .76), rgba(12, 18, 34, .88));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+}
+
+.saga-stat {
+  color: #ffd88e;
+  text-shadow: 0 0 14px rgba(255, 188, 76, .08);
+}
+
+.saga-grid {
+  gap: 14px;
+}
+
+.saga-card {
+  min-height: 148px;
+  padding: 16px 10px 12px;
+  border: 1px solid rgba(255, 214, 133, 0.14);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 183, 78, 0.08), transparent 40%),
+    linear-gradient(180deg, rgba(31, 42, 79, 0.96) 0%, rgba(14, 19, 39, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 14px 28px rgba(0,0,0,.32);
+}
+
+.saga-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0));
+  mix-blend-mode: screen;
+}
+
+.saga-card:hover:not(:disabled),
+.saga-card:focus-visible {
+  transform: translateY(-4px) scale(1.01);
+  border-color: rgba(255, 218, 142, 0.42);
+  box-shadow: 0 18px 32px rgba(0,0,0,.34), 0 0 0 1px rgba(255, 209, 124, .15), 0 0 28px rgba(255, 174, 68, .08);
+}
+
+.saga-card.next {
+  border-color: rgba(255, 220, 149, .54);
+  box-shadow: 0 0 0 3px rgba(255, 214, 130, 0.14), 0 18px 32px rgba(0,0,0,.34), 0 0 26px rgba(255, 176, 68, .1);
+}
+
+.saga-card.locked {
+  opacity: .58;
+  filter: grayscale(.18);
+}
+
+.saga-card .saga-num {
+  color: #f2d4a3;
+}
+
+.saga-card .saga-icon {
+  font-size: 34px;
+  filter: drop-shadow(0 5px 14px rgba(255, 187, 70, .16));
+}
+
+.saga-card b {
+  color: #fff3d7;
+  letter-spacing: .03em;
+}
+
+.saga-card small {
+  color: #cfc3ac;
+}
+
+.saga-card .saga-stars {
+  color: #ffd577;
+  text-shadow: 0 0 12px rgba(255, 197, 87, .14);
+}
+
+.results-card,
+.lobby-panel,
+.continue-card,
+.player-card,
+.card.wide {
+  border: 1px solid rgba(255, 212, 129, .14);
+  background: linear-gradient(180deg, rgba(24, 33, 62, .92), rgba(11, 16, 30, .96));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 16px 36px rgba(0,0,0,.36);
+}
+
+.lobby-head,
+.up-stage {
+  border-bottom: 1px solid rgba(255, 211, 128, .12);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.03);
+}
+
+.player-card,
+.continue-card {
+  border-radius: 20px;
+}
+
+@media (max-width: 860px) {
+  .saga-grid { gap: 8px; }
+  .saga-card { min-height: 118px; }
+}

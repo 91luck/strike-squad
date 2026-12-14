@@ -1,6 +1,6 @@
 #!/usr/bin/env node
+import console from 'node:console';
 import { promises as fs } from 'node:fs';
-import process from 'node:process';
 
 const report = `# Rebirth QA Report Template
 

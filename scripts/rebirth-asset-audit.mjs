@@ -1,9 +1,9 @@
 #!/usr/bin/env node
+import console from 'node:console';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-const root = process.cwd();
 const checks = [];
 const pass = (name, detail='') => checks.push({ok:true,name,detail});
 const fail = (name, detail='') => checks.push({ok:false,name,detail});
@@ -23,7 +23,6 @@ async function listFiles(dir, exts){
 function be32(buf, off){ return buf.readUInt32BE(off); }
 function le16(buf, off){ return buf.readUInt16LE(off); }
 function le24(buf, off){ return buf[off] | (buf[off+1]<<8) | (buf[off+2]<<16); }
-function le32(buf, off){ return buf.readUInt32LE(off); }
 function getImageSize(buf, ext){
   if(ext === '.png') return {w:be32(buf,16), h:be32(buf,20)};
   if(ext === '.jpg' || ext === '.jpeg'){
@@ -68,7 +67,13 @@ async function checkImageFile(p, minW=1, minH=1){
 
 async function main(){
   const previewFiles = ['previews/Animation-Lab.html','previews/Animation-Lab-Preview.png','previews/Live-Roster.jpg'];
-  for (const p of previewFiles) (await exists(p)) ? pass(`Preview exists: ${p}`) : fail(`Preview exists: ${p}`, 'Missing');
+  for (const p of previewFiles) {
+    if ((await exists(p))) {
+      pass(`Preview exists: ${p}`);
+    } else {
+      fail(`Preview exists: ${p}`, 'Missing');
+    }
+  }
 
   const heroJson = await listFiles('client/src/assets/rigs',['.json']);
   const heroRigJson = heroJson.filter(p=>/\/h\d+\.json$/.test(p.replace(/\\/g,'/')));
@@ -76,10 +81,26 @@ async function main(){
   const heroRigImages = await listFiles('client/src/assets/rigs',['.webp']);
   const heroImages = heroRigImages.filter(p=>/\/h\d+\.webp$/.test(p.replace(/\\/g,'/')));
   const villainImages = heroRigImages.filter(p=>/\/v-[^/]+\.webp$/.test(p.replace(/\\/g,'/')));
-  heroRigJson.length === 8 ? pass('Hero rig count', String(heroRigJson.length)) : fail('Hero rig count', `Expected 8, got ${heroRigJson.length}`);
-  villainRigJson.length === 14 ? pass('Villain rig count', String(villainRigJson.length)) : fail('Villain rig count', `Expected 14, got ${villainRigJson.length}`);
-  heroImages.length === 8 ? pass('Hero atlas count', String(heroImages.length)) : fail('Hero atlas count', `Expected 8, got ${heroImages.length}`);
-  villainImages.length === 14 ? pass('Villain atlas count', String(villainImages.length)) : fail('Villain atlas count', `Expected 14, got ${villainImages.length}`);
+  if (heroRigJson.length === 8) {
+    pass('Hero rig count', String(heroRigJson.length));
+  } else {
+    fail('Hero rig count', `Expected 8, got ${heroRigJson.length}`);
+  }
+  if (villainRigJson.length === 14) {
+    pass('Villain rig count', String(villainRigJson.length));
+  } else {
+    fail('Villain rig count', `Expected 14, got ${villainRigJson.length}`);
+  }
+  if (heroImages.length === 8) {
+    pass('Hero atlas count', String(heroImages.length));
+  } else {
+    fail('Hero atlas count', `Expected 8, got ${heroImages.length}`);
+  }
+  if (villainImages.length === 14) {
+    pass('Villain atlas count', String(villainImages.length));
+  } else {
+    fail('Villain atlas count', `Expected 14, got ${villainImages.length}`);
+  }
 
   for (const img of [...heroImages, ...villainImages]) await checkImageFile(img, 64, 64);
 
@@ -87,14 +108,18 @@ async function main(){
     try {
       const data = await readJson(p);
       const joints = new Set(Object.keys(data.joints || {}));
-      const parts = Object.entries(data.parts || {});
+      const parts = Object.values(data.parts || {});
       if(!data.ss || !parts.length) { fail(`Rig structure: ${p}`, 'Missing ss or parts'); continue; }
       let localErrors = 0;
-      for(const [name, part] of parts){
+      for(const part of parts){
         if(!(part.w > 0 && part.h > 0)) { localErrors++; continue; }
         if(!joints.has(part.joint)) { localErrors++; continue; }
       }
-      localErrors === 0 ? pass(`Rig structure: ${p}`, `${parts.length} parts`) : fail(`Rig structure: ${p}`, `${localErrors} invalid parts`);
+      if (localErrors === 0) {
+        pass(`Rig structure: ${p}`, `${parts.length} parts`);
+      } else {
+        fail(`Rig structure: ${p}`, `${localErrors} invalid parts`);
+      }
     } catch(err){ fail(`Rig structure: ${p}`, String(err)); }
   }
 
@@ -114,7 +139,11 @@ async function main(){
             if(!(await exists(sheetPath))) bad++;
           }
         }
-        bad===0 ? pass(`AI config: ${p}`, `${entries.length} entries`) : fail(`AI config: ${p}`, `${bad} invalid entries`);
+        if (bad===0) {
+          pass(`AI config: ${p}`, `${entries.length} entries`);
+        } else {
+          fail(`AI config: ${p}`, `${bad} invalid entries`);
+        }
       } else {
         const pieceNames = new Set(Object.keys(data.pieces || {}));
         const jointNames = new Set(Object.keys(data.joints || {}));
@@ -124,7 +153,11 @@ async function main(){
           for (const pc of pcs) if(!pieceNames.has(pc)) bad++;
           if(!jointNames.has(part.joint) && name !== 'gun') bad++;
         }
-        bad===0 ? pass(`AI hero config: ${p}`, `${Object.keys(data.parts||{}).length} parts`) : fail(`AI hero config: ${p}`, `${bad} broken references`);
+        if (bad===0) {
+          pass(`AI hero config: ${p}`, `${Object.keys(data.parts||{}).length} parts`);
+        } else {
+          fail(`AI hero config: ${p}`, `${bad} broken references`);
+        }
       }
     } catch(err){ fail(`AI config: ${p}`, String(err)); }
   }
@@ -132,7 +165,11 @@ async function main(){
   const artPngs = await listFiles('art3d/ai',['.png','.jpg','.jpeg']);
   for (const p of artPngs) await checkImageFile(p, 128, 128);
   for (const p of ['_commercial_visual_bible/chakravant_the_eternal_hero_roster.png','_commercial_visual_bible/agnivāra_enemy_and_boss_design_board.png','_commercial_visual_bible/astra_saga_visual_bible_board.png']) {
-    (await exists(p)) ? await checkImageFile(p, 512, 512) : fail(`Visual bible asset: ${p}`, 'Missing');
+    if ((await exists(p))) {
+      await checkImageFile(p, 512, 512);
+    } else {
+      fail(`Visual bible asset: ${p}`, 'Missing');
+    }
   }
 
   console.log('\nASTRA SAGA — Rebirth asset audit');
