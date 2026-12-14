@@ -1,0 +1,425 @@
+[
+  {
+    "rig": "h0",
+    "replaced": [
+      "cape",
+      "upper_n",
+      "upper_f",
+      "shin_n",
+      "shin_f",
+      "torso",
+      "pelvis",
+      "fore_n",
+      "fore_f",
+      "thigh_n",
+      "thigh_f",
+      "head",
+      "gun"
+    ],
+    "retained": []
+  },
+  {
+    "rig": "h1",
+    "replaced": [
+      "cape",
+      "pelvis",
+      "shin_n",
+      "shin_f",
+      "fore_n",
+      "fore_f",
+      "torso",
+      "thigh_n",
+      "thigh_f",
+      "upper_n",
+      "upper_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h2",
+    "replaced": [
+      "cape",
+      "pelvis",
+      "shin_n",
+      "shin_f",
+      "fore_n",
+      "fore_f",
+      "torso",
+      "thigh_n",
+      "thigh_f",
+      "upper_n",
+      "upper_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h3",
+    "replaced": [
+      "cape",
+      "upper_n",
+      "upper_f",
+      "shin_n",
+      "shin_f",
+      "torso",
+      "pelvis",
+      "fore_n",
+      "fore_f",
+      "thigh_n",
+      "thigh_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h4",
+    "replaced": [
+      "cape",
+      "upper_n",
+      "upper_f",
+      "shin_n",
+      "shin_f",
+      "torso",
+      "pelvis",
+      "fore_n",
+      "fore_f",
+      "thigh_n",
+      "thigh_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h5",
+    "replaced": [
+      "cape",
+      "pelvis",
+      "shin_n",
+      "shin_f",
+      "fore_n",
+      "fore_f",
+      "torso",
+      "thigh_n",
+      "thigh_f",
+      "upper_n",
+      "upper_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h6",
+    "replaced": [
+      "cape",
+      "upper_n",
+      "upper_f",
+      "shin_n",
+      "shin_f",
+      "torso",
+      "pelvis",
+      "fore_n",
+      "fore_f",
+      "thigh_n",
+      "thigh_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "h7",
+    "replaced": [
+      "cape",
+      "pelvis",
+      "shin_n",
+      "shin_f",
+      "fore_n",
+      "fore_f",
+      "torso",
+      "thigh_n",
+      "thigh_f",
+      "upper_n",
+      "upper_f"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-archer",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-chakri",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-conch",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-dancer",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-drummer",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_n",
+      "fore_f",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-gadadhar",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_n",
+      "thigh_f",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-imp",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_n",
+      "fore_f",
+      "pelvis"
+    ],
+    "retained": [
+      "head"
+    ]
+  },
+  {
+    "rig": "v-lantern",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-mashaal",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-mayavi",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_n",
+      "thigh_f",
+      "fore_n",
+      "fore_f",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-netter",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-pehlwan",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_n",
+      "thigh_f",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "head"
+    ]
+  },
+  {
+    "rig": "v-rathi",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_f",
+      "fore_n",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  },
+  {
+    "rig": "v-slinger",
+    "replaced": [
+      "torso",
+      "upper_f",
+      "upper_n",
+      "shin_f",
+      "shin_n",
+      "thigh_f",
+      "thigh_n",
+      "fore_n",
+      "fore_f",
+      "pelvis"
+    ],
+    "retained": [
+      "gun",
+      "head"
+    ]
+  }
+]

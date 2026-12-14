@@ -1,3 +1,9 @@
+> **Current visual release: Rebirth.** Start with [REBIRTH_RELEASE.md](REBIRTH_RELEASE.md). Open `previews/Animation-Lab.html` for an offline preview of the current live art and animation.
+
+# Astra Saga: Oath of Dawn
+
+**Integrated visual and mastery upgrade.** See [release notes and validation status](OATH_OF_DAWN_RELEASE.md) before deploying. Original STRIKE SQUAD technical documentation follows.
+
 # STRIKE SQUAD: Co-op Missions
 
 A free, run-and-gun co-op mission game for **1 to 8 friends** in the browser, in the spirit of the arcade side-scrollers. Send a link on WhatsApp and your friends are in the mission: no download, no sign-up. Works with a keyboard and with phone touch controls, and installs as an app.

@@ -42,7 +42,7 @@ export function defaultSettings(): Settings {
     coachSeen: false,
     hand: 'right',
     music: true,
-    graphics3d: true,
+    graphics3d: false,
   };
 }
 

@@ -92,7 +92,7 @@ export class OnlineMatch {
     else this.clockOffset += (target - this.clockOffset) * 0.02;
     this.timeline.push(serverTime, s);
     const mine = s.players.find((p) => p.id === this.start.you);
-    if (mine) this.predictor.reconcile(mine, ack, { gates: s.gates, limitX: s.lx, pl: s.pl });
+    if (mine) this.predictor.reconcile(mine, ack, { gates: s.gates, limitX: s.lx });
   }
 
   private frame(nowMs: number): void {

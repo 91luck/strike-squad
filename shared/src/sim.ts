@@ -773,9 +773,6 @@ export class Sim {
   boss: Enemy | null = null;
   /** The wall of fire chasing the squad (Agnivan): its front x, whether it has started, and when it starts. */
   chaseX = -1e9;
-  /** Saptashir's blows still to come this round, and his last one (stepSaptashir). */
-  private saptaRound: AttackId[] = [];
-  private saptaLast: AttackId = ATTACK.none;
   /** Sagar Setu's floating stones and boat (world.plats), and their state: sunk depth, ticks stood on, sailed. */
   plats: Plat[] = [];
   private platSink: number[] = [];
@@ -3659,8 +3656,7 @@ export class Sim {
   }
 
   /**
-   * Saptashir, seven-headed, off his throne and fighting: he strides at the squad, leaps on them, sweeps Moonblade
-   * across anyone close; fire from his seven mouths in a fan, Moonblade' cut sending a blade of
+   * Saptashir, seven-headed, before his throne: fire from his seven mouths in a fan, Moonblade' cut sending a blade of
    * light along the ground, burning stones from the sky. His heads (`my`, cut ones grow back every `regrowSec`,
    * `atkParam`: when the last cut or regrowth was) take the blows; PRALAY is the arena's rule.
    */
@@ -3673,7 +3669,6 @@ export class Sim {
     const left = fin ? fin.left : b.x - 900;
     const front = b.x - b.w / 2;
     const rest = (c.rest[ph - 1] ?? 1) as number;
-    const floor = e.homeY;
     b.facing = -1;
     b.vx = 0;
     b.vy = 0;
@@ -3683,27 +3678,15 @@ export class Sim {
       if (e.my === 1) e.leapX = 0;
     }
     const target = this.nearestAlive(b.x, b.y - 80, 2000);
-    // He never stands past a soldier (the arena's wall is his front): the furthest one on sets how far he may come.
-    let lead = left;
-    for (const p of this.players.values()) if (p.state === 'alive') lead = Math.max(lead, p.x);
-    const minX = Math.min(e.homeX, Math.max(left + 260, lead + c.keep + b.w / 2));
     if (e.atk === ATTACK.none) {
-      b.y = floor;
-      // stride towards the squad between blows (and back if they fall back)
-      if (target) {
-        const want = Math.max(minX, Math.min(e.homeX, target.x + 260 + b.w / 2));
-        const step = ((c.walk[ph - 1] ?? 60) as number) * this.dt;
-        if (Math.abs(want - b.x) > step) b.x += Math.sign(want - b.x) * step;
-      }
       if (this.tick >= e.nextAtk && target) {
-        e.atk = this.saptashirNext(e, target);
+        const order =
+          ph === 1
+            ? [ATTACK.tenfire, ATTACK.moonblade, ATTACK.meteors]
+            : [ATTACK.tenfire, ATTACK.meteors, ATTACK.moonblade, ATTACK.tenfire];
+        e.atk = order[e.cycle % order.length] as AttackId;
         e.atkStart = this.tick;
         e.cycle++;
-        if (e.atk === ATTACK.leap) {
-          // where he means to land: in front of the soldier, never past the leading one
-          e.aim = b.x;
-          e.mx = Math.max(minX, Math.min(e.homeX, target.x + c.keep + b.w / 2 - 20));
-        }
       }
       return;
     }
@@ -3756,88 +3739,9 @@ export class Sim {
         if (t >= wind + this.ticks(1)) this.endAttack(e, rest);
         break;
       }
-      case ATTACK.leap: {
-        // crouch (the wind-up), then an arc onto the spot in front of the squad, and the ground shakes
-        const air = this.ticks(c.leapSec);
-        if (t < wind) break;
-        const k = Math.min(1, (t - wind) / air);
-        // never land past a soldier who ran on meanwhile
-        e.mx = Math.max(e.mx, minX);
-        b.x = e.aim + (e.mx - e.aim) * k;
-        b.y = floor - Math.sin(k * Math.PI) * c.leapHigh;
-        if (t === wind + air) {
-          b.y = floor;
-          this.emit({ e: 'boom', x: r1(b.x), y: r1(floor), r: c.quake });
-          for (const p of this.players.values())
-            if (p.state === 'alive' && Math.abs(p.x - b.x) < c.quake + b.w / 2 && p.y > floor - 40)
-              this.hurtPlayer(p, c.quakeDmg);
-          if (ph === 2)
-            for (const dir of [-1, 1]) {
-              const w = this.shoot(
-                b.x + dir * (b.w / 2 + 10),
-                floor - 12,
-                dir < 0 ? Math.PI : 0,
-                c.swordDmg * 0.7,
-                {
-                  kind: 'wave',
-                  speed: 280,
-                  size: 11,
-                  life: 2.2,
-                },
-              );
-              w.vy = 0;
-            }
-        }
-        if (t >= wind + air + this.ticks(0.45)) {
-          b.y = floor;
-          this.endAttack(e, rest);
-        }
-        break;
-      }
-      case ATTACK.cleave: {
-        // Moonblade sweeps low along the ground in front of him: jump it
-        if (t === wind) {
-          const x0 = front - c.cleaveReach;
-          this.emit({ e: 'boom', x: r1(front - c.cleaveReach / 2), y: r1(floor - 20), r: c.cleaveReach / 2 });
-          for (const p of this.players.values())
-            if (p.state === 'alive' && p.x > x0 && p.x < front + 20 && p.y > floor - 34)
-              this.hurtPlayer(p, c.cleaveDmg);
-        }
-        if (t >= wind + this.ticks(0.4)) this.endAttack(e, rest * 0.7);
-        break;
-      }
       default:
         this.endAttack(e, rest);
     }
-  }
-
-  /**
-   * Saptashir's next blow. Anyone right in front of him gets Moonblade swept at them (not twice running). Otherwise
-   * a round of his three old blows in a new order every time, with a leap at the squad among them (two in phase 2).
-   */
-  private saptashirNext(e: Enemy, target: Player): AttackId {
-    const c = E.saptashir;
-    const front = e.body.x - e.body.w / 2;
-    if (target.x > front - c.cleaveReach + 10 && e.atk !== ATTACK.cleave && this.saptaLast !== ATTACK.cleave)
-      return (this.saptaLast = ATTACK.cleave);
-    if (!this.saptaRound.length) {
-      const round: AttackId[] = [ATTACK.tenfire, ATTACK.moonblade, ATTACK.meteors];
-      for (let i = round.length - 1; i > 0; i--) {
-        const j = this.rng.int(i + 1);
-        [round[i], round[j]] = [round[j] as AttackId, round[i] as AttackId];
-      }
-      // the leap comes after the first blow of a round (the old blows still all come round within it)
-      round.splice(1 + this.rng.int(2), 0, ATTACK.leap);
-      if (e.phase >= 2) round.push(ATTACK.leap);
-      this.saptaRound = round;
-    }
-    let next = this.saptaRound.shift() as AttackId;
-    // no blow twice running (a leap at the end of a round, another at the start of the next)
-    if (next === this.saptaLast && this.saptaRound.length) {
-      this.saptaRound.push(next);
-      next = this.saptaRound.shift() as AttackId;
-    }
-    return (this.saptaLast = next);
   }
 
   private stepTurret(e: Enemy): void {
@@ -6526,15 +6430,14 @@ export class Sim {
     for (let i = 0; i < n; i++) {
       const seg = (x1 - x0) / n;
       let x = x0 + seg * i + seg * (0.15 + 0.7 * rng.range(0, 1));
-      // never in a rest stop or on an arena's doorstep (a rest stop follows an arena, so push until clear of both),
-      // and a surprise pushed past a rest stop must not land on (or behind) the one before it
+      // never in a rest stop or on an arena's doorstep
+      for (const r of this.level.rests) if (x > r.x0 - 250 && x < r.x1 + 250) x = r.x1 + 260;
+      for (const a of this.level.arenas) if (x > a.trigger - 300 && x < a.right + 200) x = a.right + 220;
+      // a surprise pushed past a rest stop must not land on (or behind) the next one's spot
       const prev = out[out.length - 1];
-      if (prev && x < prev.x + 400) x = prev.x + 400;
-      for (let k = 0; k < 6; k++) {
-        const x0 = x;
+      if (prev && x < prev.x + 400) {
+        x = prev.x + 400;
         for (const r of this.level.rests) if (x > r.x0 - 250 && x < r.x1 + 250) x = r.x1 + 260;
-        for (const a of this.level.arenas) if (x > a.trigger - 300 && x < a.right + 200) x = a.right + 220;
-        if (x === x0) break;
       }
       if (x > x1) continue;
       // nothing twice in one run while the stage has others left

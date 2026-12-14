@@ -28,8 +28,7 @@ describe('Samarpan Maidan layout', () => {
   const L = getMission('astra-7');
   it('no gates, no ambush arenas; its own rakshasas; a chariot; Maniyodha with samarpanastra at the end', () => {
     expect(L.own).toBe(true);
-    // one gate only: the senapati's arena (the mini-boss halfway), which opens when he falls
-    expect(L.gates).toHaveLength(1);
+    expect(L.gates).toHaveLength(0);
     expect(L.arenas.filter((a) => !a.boss)).toHaveLength(0);
     expect(new Set(L.enemies.map((e) => e.kind))).toEqual(new Set(['archer', 'elephant', 'drummer']));
     expect(L.plats.filter((p) => p.kind === 'chariot')).toHaveLength(1);

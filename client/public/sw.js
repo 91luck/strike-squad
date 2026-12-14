@@ -2,7 +2,7 @@
    Pages: network first (always fresh when online), cached copy when offline.
    Hashed build assets (/assets/*): cache first (their names change whenever their content changes).
    The game server (/ws, /health) is never cached. */
-const CACHE = 'strikesquad-v1';
+const CACHE = 'strikesquad-oath-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {

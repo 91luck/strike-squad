@@ -1,0 +1,140 @@
+{
+  "hero_kits": [
+    {
+      "id": 0,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 1,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 2,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 3,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 4,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 5,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 6,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    },
+    {
+      "id": 7,
+      "new_painted_parts": [
+        "torso",
+        "gun",
+        "pelvis",
+        "shin_n",
+        "shin_f",
+        "cape"
+      ],
+      "limb_shape_variation": true
+    }
+  ],
+  "enemy_silhouettes": [
+    "archer",
+    "chakri",
+    "conch",
+    "dancer",
+    "drummer",
+    "gadadhar",
+    "imp",
+    "lantern",
+    "mashaal",
+    "mayavi",
+    "netter",
+    "pehlwan",
+    "rathi",
+    "slinger"
+  ],
+  "boss_parts_added": {
+    "aandhi": [
+      "arm"
+    ],
+    "raakhasur": [
+      "arm"
+    ],
+    "jodasur": [
+      "arm"
+    ],
+    "maniyodha": [
+      "arm"
+    ],
+    "chhaya": [
+      "arm",
+      "head"
+    ],
+    "suryakavach": [
+      "mace"
+    ],
+    "vishdhar": [
+      "hood"
+    ]
+  }
+}

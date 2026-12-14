@@ -97,22 +97,22 @@ test('menu shows every entry point and no console errors', async ({ page }) => {
 
 test('the menu shows your hero; the choice is remembered and used in the squad', async ({ page }) => {
   await gotoMenu(page, 'Picker');
-  await expect(page.getByTestId('hero-name')).toHaveText('Blaze');
+  await expect(page.getByTestId('hero-name')).toHaveText('Arivaan');
   await page.getByRole('button', { name: 'Next hero' }).click();
-  await expect(page.getByTestId('hero-name')).toHaveText('Nova');
+  await expect(page.getByTestId('hero-name')).toHaveText('Vyomira');
   await page.reload();
-  await expect(page.getByTestId('hero-name')).toHaveText('Nova');
+  await expect(page.getByTestId('hero-name')).toHaveText('Vyomira');
   await page.getByTestId('btn-create').click();
   await page.getByTestId('btn-create-go').click();
-  await expect(page.getByTestId('squad-list')).toContainText('Nova');
+  await expect(page.getByTestId('squad-list')).toContainText('Vyomira');
   // Sarge is a reward for level 6: a new player sees the card, locked, and cannot pick it.
   await expect(page.getByTestId('hero-7')).toHaveClass(/locked/);
   await expect(page.getByTestId('hero-7')).toContainText('Unlocks at LV 6');
   await page.getByTestId('hero-7').click();
   await expect(page.getByTestId('hero-7')).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByTestId('squad-list')).not.toContainText('Sarge');
+  await expect(page.getByTestId('squad-list')).not.toContainText('Vajrath');
   await page.getByTestId('hero-2').click();
-  await expect(page.getByTestId('squad-list')).toContainText('Tusk');
+  await expect(page.getByTestId('squad-list')).toContainText('Dharvakh');
   await expect(page.getByTestId('hero-2')).toHaveAttribute('aria-checked', 'true');
 });
 
@@ -174,9 +174,9 @@ test('the first clear pays XP, opens a hero, names the next villain, and the dai
   await expect(page.getByTestId('pc-next')).toContainText('Next hero: Sparky at LV 3');
   await page.getByRole('button', { name: 'Next hero' }).click();
   await page.getByRole('button', { name: 'Next hero' }).click();
-  await expect(page.getByTestId('hero-name')).toHaveText('Tusk');
+  await expect(page.getByTestId('hero-name')).toHaveText('Dharvakh');
   await page.getByRole('button', { name: 'Next hero' }).click();
-  await expect(page.getByTestId('hero-name')).toHaveText('Viper');
+  await expect(page.getByTestId('hero-name')).toHaveText('Nishkaya');
 });
 
 test('invalid squad code shows an inline error and nothing is sent', async ({ page }) => {

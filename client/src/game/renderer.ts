@@ -1,3 +1,7 @@
+import { drawBossPresence } from './ascension-fx';
+import { drawRebirthBackdrop } from './rebirth-art';
+import { drawStrikeRibbon, drawEnemyStrike } from './soul-fx';
+import { drawRealmSeal } from './realm-seal';
 import {
   HEROES,
   ATTACK,
@@ -27,7 +31,6 @@ import {
   type PlayerSnapshot,
   type SimEvent,
   type Snapshot,
-  finalArena,
 } from '@strikesquad/shared';
 import {
   POWER_COLOR,
@@ -96,8 +99,7 @@ import {
 } from './astra-art';
 import { AstraCinema } from './astra-cine';
 import { CutIn } from './cutin';
-import { AstraShow, BURST_MS } from './astra-aahvaan';
-import { bossDrawnHeight, setBossMotion, type BossMotion } from './boss3d';
+import { AstraShow, CLOSE } from './astra-aahvaan';
 import { drawRide, drawRideBar, drawStand, seatOf, warmRide } from './mount-art';
 import { THEME_IDS } from '../game3d/theme-ids';
 import type { World3D } from '../game3d/world3d';
@@ -282,17 +284,7 @@ const RANGED = new Set<string>([
 ]);
 const MELEE = new Set<string>(['rathi', 'pehlwan', 'gadadhar', 'dancer', 'drummer', 'imp']);
 const SINCE = new Set<string>(['archer', 'drummer', 'netter', 'slinger']);
-import {
-  ANIMATED,
-  clipSeconds,
-  drawAnimated,
-  drawPainted,
-  hasClip,
-  PAINTED,
-  preloadAnimated,
-  preloadPainted,
-  type Clip,
-} from './painted';
+import { drawPainted, PAINTED, preloadPainted } from './painted';
 import { drawGuardShell, drawOpenMark, drawShellBreak, GUARDED, WEAK_POINT } from './boss-tells';
 import { ASURA_LOOKS, drawAsuraFlyer, drawAsuraKing, drawAsuraWalker, type AsuraLook } from './asura-art';
 import {
@@ -504,19 +496,6 @@ const HD_FROM = 1.1;
 /** Astras shot up into the clouds (the bow tilts to the sky for them). */
 const SKY_ASTRAS: ReadonlySet<PowerKind> = new Set<PowerKind>(['jal', 'shyen', 'vidyut']);
 
-/**
- * Frame-animated foes whose snapshot says when they strike (sim.ts snapshot `p`): gadadhar 1 = whirling his sword,
- * mayavi 1 = casting, chakri 1 = firing its arm, netter/slinger = ticks since the strike began. Others are seen
- * attacking by the shot they let fly (noteFoeShots).
- */
-const ANIM_ATTACK: Record<string, (e: EnemySnapshot) => boolean> = {
-  gadadhar: (e) => e.p === 1,
-  mayavi: (e) => e.p === 1,
-  chakri: (e) => e.p === 1,
-  netter: (e) => e.p < 18,
-  slinger: (e) => e.p < 18,
-};
-
 export class Renderer {
   /** Swapped for an offscreen context while a boss is drawn for tinting (demon / void missions). */
   private ctx: CanvasRenderingContext2D;
@@ -536,10 +515,6 @@ export class Renderer {
   private viewH = FULL_H;
   private camX = 0;
   private camY = 0;
-  /** The view height the camera keeps outside boss fights (resize()). */
-  private baseViewH = 430;
-  /** The view height a boss on screen asks for, so the whole of it fits (updateCamera()); 0 when none. */
-  private bossZoomH = 0;
   private camReady = false;
   private lastDraw = 0;
   private reduce = false;
@@ -563,23 +538,6 @@ export class Renderer {
   private readonly tint = new Map<string, HTMLCanvasElement>();
   private readonly white = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
   private seenBullets = new Set<number>();
-  /** Frame-animated foes: the clip each is playing and since when (ms), where it last stood, and the ones dying. */
-  private animState = new Map<
-    number,
-    {
-      clip: Clip;
-      since: number;
-      movedAt: number;
-      hitAt: number;
-      x: number;
-      y: number;
-      f: number;
-      kind: string;
-    }
-  >();
-  private foeShots = new Set<number>();
-  private foeShotAt = new Map<number, number>();
-  private dying: { kind: string; x: number; y: number; f: number; since: number }[] = [];
   private enemyPrevX = new Map<number, number>();
   private enemyPrevY = new Map<number, number>();
   /** Agnivan's set pieces, found in the level when it loads (see agnivanPieces). */
@@ -622,8 +580,6 @@ export class Renderer {
   private fireRuns: FireRun[] = [];
   /** The bow in a hero's hands just after loosing an astra (by player id). */
   private bows = new Map<string, { born: number; kind: PowerKind }>();
-  /** Which way each soldier faced last frame (the paramastra is drawn on the caster's bow). */
-  private facing = new Map<string, 1 | -1>();
   private pillar: { x: number; ground: number; life: number; strike: boolean } | null = null;
   private dark = 0;
   private darkTarget = 0;
@@ -640,7 +596,6 @@ export class Renderer {
     preloadHeroSprites(HEROES.map((h) => h.id));
     preloadRigs([...HEROES.map((h) => `h${h.id}`), ...[...VILLAINS].map((k) => `v-${k}`)]);
     preloadPainted();
-    preloadAnimated();
     this.props = buildProps(this.lvl);
     this.resize();
   }
@@ -678,10 +633,6 @@ export class Renderer {
   // ------------------------------------------------------------ effects (driven by sim events)
 
   reset(): void {
-    this.animState.clear();
-    this.foeShots.clear();
-    this.foeShotAt.clear();
-    this.dying = [];
     this.particles = [];
     this.rings = [];
     this.floats = [];
@@ -702,7 +653,6 @@ export class Renderer {
     this.winds = [];
     this.fireRuns = [];
     this.bows.clear();
-    this.bossMove.clear();
     this.pillar = null;
     this.dark = this.darkTarget = 0;
     this.lastTrail.clear();
@@ -1029,13 +979,10 @@ export class Renderer {
     const h = Math.max(1, this.canvas.clientHeight);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
-    // The camera is close: a soldier and the foes he fights are big enough to read and to feel (a full-height view
-    // made them ~5% of the screen). Phones in landscape closer still. The camera follows vertically (follow()).
-    this.baseViewH = h < 520 ? 330 : 430;
+    // Short screens (phones in landscape): zoom in, so a soldier is ~45 px tall instead of ~25.
+    this.viewH = h < 520 ? 400 : FULL_H;
     // Upright phones (console layout, a near-square view): zoom out a little so ~460 px of world fit across.
-    if (h > w * 0.7) this.baseViewH = Math.min(FULL_H, Math.max(this.baseViewH, Math.round((460 * h) / w)));
-    // a boss fight keeps its own zoom across a resize (updateCamera eases it)
-    this.viewH = Math.max(this.baseViewH, this.bossZoomH);
+    if (h > w * 0.7) this.viewH = Math.min(FULL_H, Math.max(this.viewH, Math.round((460 * h) / w)));
     this.scale = this.canvas.height / this.viewH;
     this.viewW = this.canvas.width / this.scale;
     this.ctx.imageSmoothingEnabled = false;
@@ -1378,8 +1325,6 @@ export class Renderer {
       this.ctx = lctx;
       try {
         for (const e of s.enemies) if (isBoss(e.k)) this.drawBossOf(e, s, o.nowMs);
-        this.noteFoeShots(s, o.nowMs);
-        this.drawDying(o.nowMs);
         for (const e of s.enemies) if (!isBoss(e.k)) this.drawEnemy(e, o.nowMs);
       } finally {
         this.ctx = ctx;
@@ -1391,8 +1336,6 @@ export class Renderer {
       ctx.restore();
     } else {
       for (const e of s.enemies) if (isBoss(e.k)) this.drawBossOf(e, s, o.nowMs);
-      this.noteFoeShots(s, o.nowMs);
-      this.drawDying(o.nowMs);
       for (const e of s.enemies) if (!isBoss(e.k)) this.drawEnemy(e, o.nowMs);
     }
     this.drawTrails(dt);
@@ -1521,32 +1464,15 @@ export class Renderer {
     s?: Snapshot,
   ): void {
     const W = levelWidth(this.level);
-    // Boss fights: the camera pulls back until the whole boss fits with room over its head (a big painted boss was
-    // cut off at the top of a close phone view), and comes back in when it is gone.
-    const near = me ?? players[0];
-    let want = 0;
-    if (near && s)
-      for (const e of s.enemies) {
-        if (!isBoss(e.k) || Math.abs(e.x - near.x) > this.baseViewH * 2.2) continue;
-        want = Math.max(want, Math.min(FULL_H, bossDrawnHeight(e.k) + 150));
-      }
-    const target = Math.max(this.baseViewH, want);
-    if (Math.abs(target - this.viewH) > 0.5) {
-      this.viewH += (target - this.viewH) * Math.min(1, dt * 2.5);
-      this.scale = this.canvas.height / this.viewH;
-      this.viewW = this.canvas.width / this.scale;
-    }
-    this.bossZoomH = want;
     let tx: number;
     let ty: number;
     if (me) {
       // Phones: the jump and fire buttons cover the right third, so the soldier runs further left and the next
       // ledge (and the gap before it) lands in the open middle of the screen.
-      const phone = this.baseViewH < FULL_H;
+      const phone = this.viewH < FULL_H;
       tx = me.x - this.viewW * (phone ? 0.3 : 0.4) + (me.st === 0 ? me.f * (phone ? 50 : 60) : 0);
       // Phones show less of the world (and thumbs cover its bottom corners): the soldier sits a little higher.
-      // (in a boss fight the floor sits lower, so a towering boss has room under the top of the screen)
-      ty = me.y - this.viewH * (want > 0 ? 0.86 : phone ? 0.68 : 0.78);
+      ty = me.y - this.viewH * (this.viewH < FULL_H ? 0.68 : 0.78);
       // Over the sea, always show the water under the soldier: the next stone, the gap and the tide are what a
       // jump is judged by. (Never at the cost of the soldier: keep at least 110 px of sky above them.)
       if (s?.wy !== undefined) ty = Math.max(ty, Math.min(s.wy + 56 - this.viewH, me.y - 110));
@@ -1661,7 +1587,8 @@ export class Renderer {
       }
     }
     ctx.drawImage(this.sky, 0, 0);
-    if (z.space) {
+    const paintedRealm = drawRebirthBackdrop(ctx, this.sagaStage(), W, H, this.camX, nowMs, this.reduce || this.quality >= 2);
+    if (z.space && !paintedRealm) {
       // Stars (fixed, deterministic, a little parallax) and a ringed planet instead of sun and clouds.
       for (let i = 0; i < 140; i++) {
         const sx =
@@ -1789,9 +1716,9 @@ export class Renderer {
     if (art3d) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      layer3d('far', 0.12, 0);
+      if (!paintedRealm) layer3d('far', 0.12, 0);
       if (!this.reduce && this.quality < 2) drawSkyEvent(ctx, zid, nowMs, W, H, s);
-      layer3d('far2', 0.22, 30);
+      if (!paintedRealm) layer3d('far2', 0.22, 30);
       const fog3 = ctx.createLinearGradient(0, H * 0.5, 0, H);
       fog3.addColorStop(0, 'rgba(0,0,0,0)');
       fog3.addColorStop(1, z.fog);
@@ -1801,8 +1728,8 @@ export class Renderer {
       ctx.imageSmoothingEnabled = false;
     }
     if (!art3d) {
-      layer(this.lit('far', z.far, z, false), 0.12, 0);
-      layer(this.lit('far2', tone(z.far, -0.15), z, false), 0.22, 30);
+      if (!paintedRealm) layer(this.lit('far', z.far, z, false), 0.12, 0);
+      if (!paintedRealm) layer(this.lit('far2', tone(z.far, -0.15), z, false), 0.22, 30);
       // haze
       const fog = ctx.createLinearGradient(0, H * 0.45, 0, H);
       fog.addColorStop(0, 'rgba(0,0,0,0)');
@@ -2132,7 +2059,7 @@ export class Renderer {
       if (pk.secret) this.secretHint(pk.x, pk.y, s, nowMs);
       if (isPowerKind(pk.kind)) {
         const yy = pk.y - (pk.respawn ? 6 : 0) + Math.round(Math.sin(nowMs / 300 + pk.id) * 3);
-        drawPowerPickup(ctx, pk.kind, pk.x, yy, pk.respawn, nowMs, () => undefined);
+        drawPowerPickup(ctx, pk.kind, pk.x, yy, pk.respawn, nowMs, () => undefined, !this.reduce && this.quality < 2);
         continue;
       }
       const y = pk.y + Math.round(Math.sin(nowMs / 300 + pk.id) * 3);
@@ -2252,7 +2179,6 @@ export class Renderer {
   private drawBows(players: PlayerSnapshot[], nowMs: number, slung: boolean): void {
     const todo: (() => void)[] = [];
     for (const p of players) {
-      this.facing.set(p.id, p.f < 0 ? -1 : 1);
       if (p.st !== 0 || p.x < this.camX - 80 || p.x > this.camX + this.viewW + 80) continue;
       const bow = this.bows.get(p.id);
       const k = bow ? (nowMs - bow.born) / BOW_MS : 2;
@@ -2365,6 +2291,13 @@ export class Renderer {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y - 1, 14 + k * 4, 4 + k, 0, 0, Math.PI * 2);
       ctx.stroke();
+      // A ground-plane seal marks a fully charged warrior without obscuring enemy telegraphs.
+      if (!this.reduce && this.quality > 0) {
+        ctx.translate(p.x, p.y - 1);
+        ctx.scale(1, 0.31);
+        ctx.globalAlpha = 0.6;
+        drawRealmSeal(ctx, 0, 0, 17, hero.color, nowMs / 1800);
+      }
       ctx.restore();
     }
     if (p.od === 1) {
@@ -2389,7 +2322,10 @@ export class Renderer {
 
     if (p.dsh > 0) this.glow(p.x, p.y - 17, 12, hero.color);
     // Knife slash arc.
-    if (p.ml > 0) this.drawSlashArc(p.x, p.y - 22, p.f, p.ml, hero.color);
+    if (p.ml > 0) {
+      if (this.reduce || this.quality === 2) this.drawSlashArc(p.x, p.y - 22, p.f, p.ml, hero.color);
+      else drawStrikeRibbon(ctx, p.x, p.y - 22, p.f, p.ml / 10, hero.color, hero.id);
+    }
     // muzzle flash while firing
     if (p.fi === 1 && p.ml === 0 && Math.floor(nowMs / 55) % 2 === 0) {
       const mx = p.x + muzzleX * p.f;
@@ -2589,77 +2525,6 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** A foe with real frames (painted.ts): walk, attack, stagger and idle picked from what it is doing. */
-  private drawAnimatedFoe(e: EnemySnapshot, nowMs: number, flash: boolean): boolean {
-    const st = this.animState.get(e.id);
-    const moved = st ? Math.hypot(e.x - st.x, e.y - st.y) > 0.05 : false;
-    const movedAt = moved ? nowMs : (st?.movedAt ?? 0);
-    const shotAt = this.foeShotAt.get(e.id) ?? -1e9;
-    const hitAt = flash ? nowMs : (st?.hitAt ?? -1e9);
-    // What it is doing: its own attack state where the snapshot carries one, else a shot it just let fly; a stagger
-    // for a moment after a hit; walking while it moves (snapshots come slower than frames, so for a moment after).
-    const rule = ANIM_ATTACK[e.k];
-    const attacking =
-      (rule ? rule(e) : false) || nowMs - shotAt < Math.max(400, clipSeconds(e.k, 'attack') * 1000);
-    const dizzy = e.k === 'gadadhar' && e.p === 2;
-    const clip: Clip = attacking
-      ? 'attack'
-      : dizzy || (nowMs - hitAt < 260 && hasClip(e.k, 'hit'))
-        ? 'hit'
-        : nowMs - movedAt < 160
-          ? 'walk'
-          : 'idle';
-    const since = st && st.clip === clip ? st.since : nowMs;
-    this.animState.set(e.id, { clip, since, movedAt, hitAt, x: e.x, y: e.y, f: e.f, kind: e.k });
-    // knocked back a step by the hit
-    const kick = nowMs - hitAt < 110 ? -e.f * 3 : 0;
-    return drawAnimated(this.ctx, e.k, e.x + kick, e.y, e.f, clip, (nowMs - since) / 1000, true, flash);
-  }
-
-  /** New enemy shots: the frame-animated foe that fired each plays its attack. */
-  private noteFoeShots(s: Snapshot, nowMs: number): void {
-    const seen = new Set<number>();
-    for (const b of s.bullets) {
-      if (b.e !== 1) continue;
-      seen.add(b.id);
-      if (this.foeShots.has(b.id)) continue;
-      let best: EnemySnapshot | null = null;
-      let bd = 70;
-      for (const e of s.enemies) {
-        if (!ANIMATED.has(e.k)) continue;
-        const d = Math.hypot(e.x - b.x, e.y - 24 - b.y);
-        if (d < bd) {
-          bd = d;
-          best = e;
-        }
-      }
-      if (best) this.foeShotAt.set(best.id, nowMs);
-    }
-    this.foeShots = seen;
-  }
-
-  /** A frame-animated foe was killed: it plays its death where it stood. True when it will (so no dissolve). */
-  enemyDied(id: number, kind: string): boolean {
-    const st = this.animState.get(id);
-    this.animState.delete(id);
-    this.foeShotAt.delete(id);
-    if (!st || !ANIMATED.has(kind) || !hasClip(kind, 'death')) return false;
-    this.dying.push({ kind, x: st.x, y: st.y, f: st.f, since: performance.now() });
-    return true;
-  }
-
-  /** The dying: their death frames, then the body lies a moment and fades. */
-  private drawDying(nowMs: number): void {
-    this.dying = this.dying.filter((d) => {
-      const t = (nowMs - d.since) / 1000;
-      const end = clipSeconds(d.kind, 'death');
-      const fade = t < end + 0.8 ? 1 : 1 - (t - end - 0.8) / 0.6;
-      if (fade <= 0) return false;
-      drawAnimated(this.ctx, d.kind, d.x, d.y, d.f, 'death', t, false, false, fade);
-      return true;
-    });
-  }
-
   /** A villain from its parts: walking as it moves, aiming at the nearest soldier, swinging when it strikes. */
   private drawVillain(e: EnemySnapshot, nowMs: number, flash: boolean): boolean {
     const key = `v-${e.k}`;
@@ -2719,6 +2584,8 @@ export class Renderer {
     if (flash) ctx.filter = 'brightness(2.2)';
     blitRig(ctx, rf, e.x, e.y, e.f);
     ctx.restore();
+    if (!this.reduce && this.quality < 2 && MELEE.has(e.k) && swing > 0)
+      drawEnemyStrike(ctx, e.k, e.x, e.y, e.f, (swing - .6) / .4);
     return true;
   }
 
@@ -2727,7 +2594,6 @@ export class Renderer {
     const flash = e.h === 1;
     // the asura warriors (villain_rig.py → rig.ts): modelled and animated; the old drawing until their parts load
     // creatures painted whole (painted.ts): a hop, a breath or a wing beat; the old drawing until the atlas has loaded
-    if (ANIMATED.has(e.k) && this.drawAnimatedFoe(e, nowMs, flash)) return;
     if (PAINTED.has(e.k)) {
       const px = this.enemyPrevX.get(e.id) ?? e.x;
       const py = this.enemyPrevY.get(e.id) ?? e.y;
@@ -2917,157 +2783,14 @@ export class Renderer {
 
   // ------------------------------------------------------------ bosses
 
-  /** Each boss's body motion between frames (bossMotion()). */
-  private bossMove = new Map<
-    number,
-    { x: number; at: number; vx: number; phase: number; hitAt: number; h: number; ph: number; phAt: number }
-  >();
-
-  /**
-   * How a painted boss moves this frame (boss3d.ts puppet): walking legs from how fast it is moving, a wind-up lean
-   * back and a lunge through the blow from its attack clock, a recoil when it is hit, breathing always.
-   */
-  private bossMotion(e: EnemySnapshot, nowMs: number): BossMotion {
-    let m = this.bossMove.get(e.id);
-    if (!m) {
-      m = { x: e.x, at: nowMs, vx: 0, phase: 0, hitAt: -1e9, h: 0, ph: e.ph, phAt: -1e9 };
-      this.bossMove.set(e.id, m);
-    }
-    const dt = Math.min(0.1, Math.max(0, (nowMs - m.at) / 1000));
-    if (dt > 0) {
-      const v = (e.x - m.x) / dt;
-      m.vx += (v - m.vx) * Math.min(1, dt * 8);
-      m.phase += (Math.abs(m.vx) * dt) / 14;
-      m.x = e.x;
-      m.at = nowMs;
-    }
-    if (e.h === 1 && m.h === 0) m.hitAt = nowMs;
-    m.h = e.h;
-    const H = Math.max(80, bossDrawnHeight(e.k));
-    const wind = Math.round((ATTACK_WINDUP[e.at] ?? 0) * GAME_CONFIG.tickRate);
-    let lean = 0;
-    let crouch = 0;
-    let swing = 0;
-    if (e.at !== ATTACK.none && e.hp > 0) {
-      swing = e.tt < wind ? -(wind > 0 ? e.tt / wind : 1) : Math.min(1, (e.tt - wind) / 9);
-      if (swing >= 1) swing = 0;
-      if (e.tt < wind) {
-        // anticipation: drawn back and sinking, deeper the nearer the blow
-        const w = wind > 0 ? e.tt / wind : 1;
-        lean = -0.12 * H * w;
-        crouch = 0.55 * w;
-      } else {
-        // the blow: thrown through, then settling
-        const r = (e.tt - wind) / 9;
-        lean = r < 1 ? 0.18 * H * (1 - r) ** 2 + 0.02 * H : 0.02 * H;
-        crouch = r < 0.4 ? 0.35 * (1 - r / 0.4) : 0;
-      }
-      lean *= e.f;
-    }
-    const hit = Math.max(0, 1 - (nowMs - m.hitAt) / 220);
-    return {
-      boss: e.k,
-      t: nowMs / 1000 + e.id,
-      phase: m.phase,
-      stride: Math.min(1, Math.abs(m.vx) / 50),
-      lean,
-      crouch,
-      recoil: -e.f * hit * hit * 0.05 * H,
-      face: e.f,
-      swing,
-    };
-  }
-
   private drawBossOf(e: EnemySnapshot, s: Snapshot, nowMs: number): void {
-    const motion = this.bossMotion(e, nowMs);
-    this.bossTells(e, nowMs);
-    setBossMotion(motion);
-    try {
-      this.drawBossArt(e, s, nowMs);
-    } finally {
-      setBossMotion(null);
-    }
-  }
-
-  /**
-   * What every boss tells you before it hurts you, behind its own art: a red light gathering behind it and a ring
-   * on the ground growing through the wind-up of an attack; a burning aura once it is in a later phase (it is
-   * angry now); and, the moment it changes phase, a burst of light, a shockwave and a shake.
-   */
-  private bossTells(e: EnemySnapshot, nowMs: number): void {
-    const m = this.bossMove.get(e.id);
-    if (!m || e.hp <= 0) return;
-    const ctx = this.ctx;
-    const H = Math.max(80, bossDrawnHeight(e.k));
-    if (e.ph > m.ph) {
-      m.phAt = nowMs;
-      this.flash('#fca5a5', 0.3);
-      if (!this.reduce) this.shake(14);
-      for (let i = 0; i < 3; i++)
-        this.rings.push({
-          x: e.x,
-          y: e.y - H * 0.45,
-          r: 20 + i * 40,
-          life: 0.5 + i * 0.15,
-          max: 0.8,
-          color: '#fecaca',
-        });
-      this.spark(e.x, e.y - H * 0.5, '#fca5a5', 30, this.reduce, 360);
-    }
-    m.ph = e.ph;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // the change of phase: a pillar of light round it for a moment
-    const ch = 1 - (nowMs - m.phAt) / 1400;
-    if (ch > 0) {
-      const g = ctx.createLinearGradient(e.x - H * 0.4, 0, e.x + H * 0.4, 0);
-      g.addColorStop(0, 'rgba(255,80,60,0)');
-      g.addColorStop(0.5, `rgba(255,200,180,${0.6 * ch})`);
-      g.addColorStop(1, 'rgba(255,80,60,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(e.x - H * 0.4, e.y - H * 1.4, H * 0.8, H * 1.4);
-    }
-    // enraged in a later phase: embers of light rising round its feet, a slow red pulse behind it
-    if (e.ph >= 2) {
-      const pulse = 0.5 + 0.5 * Math.sin(nowMs / 260);
-      const r = H * (0.55 + 0.06 * pulse);
-      const g = ctx.createRadialGradient(e.x, e.y - H * 0.5, 0, e.x, e.y - H * 0.5, r);
-      g.addColorStop(0, `rgba(255,60,40,${0.22 + 0.12 * pulse})`);
-      g.addColorStop(1, 'rgba(255,60,40,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(e.x - r, e.y - H * 0.5 - r, r * 2, r * 2);
-      for (let i = 0; i < 10; i++) {
-        const life = (nowMs / 1400 + i / 10) % 1;
-        const ex = e.x + Math.sin(i * 7.3 + nowMs / 900) * H * 0.3;
-        const ey = e.y - life * H * 0.9;
-        ctx.fillStyle = `rgba(255,${120 + (i % 3) * 40},60,${1 - life})`;
-        ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
-      }
-    }
-    // the wind-up of an attack: light gathering behind it, a warning ring growing on the ground ahead
-    const wind = Math.round((ATTACK_WINDUP[e.at] ?? 0) * GAME_CONFIG.tickRate);
-    if (e.at !== ATTACK.none && wind > 0 && e.tt < wind) {
-      const w = e.tt / wind;
-      const blink = 0.6 + 0.4 * Math.sin(nowMs / 55);
-      const r = H * (0.35 + 0.35 * w);
-      const g = ctx.createRadialGradient(e.x, e.y - H * 0.55, 0, e.x, e.y - H * 0.55, r);
-      g.addColorStop(0, `rgba(255,90,60,${0.5 * w * blink})`);
-      g.addColorStop(1, 'rgba(255,90,60,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(e.x - r, e.y - H * 0.55 - r, r * 2, r * 2);
-      ctx.strokeStyle = `rgba(255,70,50,${0.35 + 0.5 * w * blink})`;
-      ctx.lineWidth = 2 + 2 * w;
-      ctx.beginPath();
-      ctx.ellipse(e.x + e.f * H * 0.25, e.y - 2, H * (0.2 + 0.45 * w), 6 + 6 * w, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  private drawBossArt(e: EnemySnapshot, s: Snapshot, nowMs: number): void {
     const w = GAME_CONFIG.enemies[e.k as 'walker'].width;
     if (e.x + w < this.camX - 60 || e.x - w > this.camX + this.viewW + 60) return;
     const faction = this.lvl.faction;
+    if (e.hp > 0 && s.result !== 'won' && !this.reduce && this.quality < 2) {
+      const size = GAME_CONFIG.enemies[e.k as 'walker'];
+      drawBossPresence(this.ctx, e.k, e.x, e.y, size.width, size.height, e.ph, nowMs);
+    }
     if (e.k === 'saptashir') {
       drawSaptashir(this.ctx, e.x, e.y, nowMs, {
         at: e.at,
@@ -3078,14 +2801,7 @@ export class Renderer {
         phase: e.ph,
         heads: e.p,
         shirsha: e.ra >= 0 && BOSS_RULES[e.ra] === 'pralay',
-        ids: {
-          tenfire: ATTACK.tenfire,
-          moonblade: ATTACK.moonblade,
-          meteors: ATTACK.meteors,
-          leap: ATTACK.leap,
-          cleave: ATTACK.cleave,
-        },
-        floor: this.lvl.arenas.length ? finalArena(this.lvl).floor : e.y,
+        ids: { tenfire: ATTACK.tenfire, moonblade: ATTACK.moonblade, meteors: ATTACK.meteors },
       });
       return;
     }
@@ -4494,9 +4210,9 @@ export class Renderer {
       this.show.play(ev.kind, ev.x, ev.y, ev.f, now, mine, hero);
       // the astra's creature (phoenix, cobra, eagle…) rises as the one arrow becomes a thousand (your own call
       // after its close shot)
-      this.cine.add(ev.kind, ev.x, ev.y, ev.f, now + BURST_MS, true);
+      this.cine.add(ev.kind, ev.x, ev.y, ev.f, now + 550 + (mine ? CLOSE * 1000 : 0), true);
     }
-    this.bows.set(ev.id, { born: performance.now(), kind: ev.kind });
+    this.bows.set(ev.id, { born: performance.now() + (mine ? CLOSE * 1000 : 0), kind: ev.kind });
     this.rings.push({ x: ev.x, y: cy, r: 6, life: 0.4, max: 0.4, color: hi });
     this.spark(ev.x + ev.f * 16, cy, lo, 12, reduce, 220);
     if (ev.kind === 'naga' || ev.kind === 'chakram') {
@@ -4554,23 +4270,14 @@ export class Renderer {
   paramEffect(ev: Extract<SimEvent, { e: 'param' }>, reduce: boolean): void {
     const B = GAME_CONFIG.powers.param;
     if (ev.phase === 0) {
-      this.paramastra.begin(
-        ev.x,
-        ev.y,
-        performance.now(),
-        B.windupSec * 1000,
-        B.range,
-        this.facing.get(ev.id) ?? 1,
-      );
-      // the caster raises the bow and draws the paramastra's arrow (paramastra-art.ts draws the arrow itself)
-      this.bows.set(ev.id, { born: performance.now(), kind: 'tej' });
+      this.paramastra.begin(ev.x, ev.y, performance.now(), B.windupSec * 1000, B.range);
       this.darkTarget = 1;
       if (!reduce) this.shake(4);
       return;
     }
     this.darkTarget = 0;
     this.paramastra.strike(ev.x, ev.y, performance.now());
-    this.flash('#fff7cc', 0.25);
+    this.flash('#fff7cc', 0.5);
     if (!reduce) this.shake(26);
     for (let k = 0; k < (reduce ? 6 : 30); k++) {
       const x = this.camX + Math.random() * this.viewW;

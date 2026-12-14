@@ -13,4 +13,3 @@ client/dist-crazygames/
 release/
 art3d/out/
 __pycache__/
-client/node_modules

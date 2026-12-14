@@ -1118,17 +1118,6 @@ export const GAME_CONFIG = {
       meteorBlast: 50,
       phase2: 0.5,
       rest: [1.0, 0.8],
-      /** He no longer waits on his throne: he strides at the squad (px/s by phase), never closer than `keep` to
-       * the nearest soldier's front, leaps on them (a shockwave where he lands, `quake` px wide; phase 2 also sends
-       * a ground wave each way), and sweeps Moonblade across anyone who comes within `cleaveReach` of him. */
-      walk: [55, 80],
-      keep: 150,
-      leapSec: 0.75,
-      leapHigh: 150,
-      quakeDmg: 16,
-      quake: 120,
-      cleaveDmg: 20,
-      cleaveReach: 170,
     },
     bulletSpeed: 220,
     bulletLifetime: 3.2,

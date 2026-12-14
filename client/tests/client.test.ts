@@ -208,23 +208,6 @@ describe('Predictor', () => {
     expect(pr.pose().dsh).toBe(2);
   });
 
-  it('stands on a floating stone or the boat the server says is there (no falling through, drawn hanging under it)', () => {
-    const sea = getMission('astra-2');
-    const i = sea.plats.findIndex((d) => d.kind === 'stone');
-    const d = sea.plats[i]!;
-    const pl = sea.plats.flatMap((q) => [0, q.y, 1]);
-    const pr = new Predictor(30, sea);
-    const on = player({ x: (d.x0 + d.x1) / 2, y: d.y, g: 1 });
-    pr.reconcile(on, 0, { gates: 0, limitX: 99999, pl });
-    for (let k = 1; k <= 20; k++) pr.step(k, { ...NEUTRAL_INPUT });
-    expect(pr.pose().y).toBeCloseTo(d.y);
-    expect(pr.pose().g).toBe(true);
-    // and replaying unacked inputs on reconcile keeps it there too
-    pr.reconcile(on, 5, { gates: 0, limitX: 99999, pl });
-    pr.smooth(10);
-    expect(pr.pose().y).toBeCloseTo(d.y);
-  });
-
   it('reconciles to the server and replays unacknowledged inputs', () => {
     const pr = new Predictor(30, MISSION_1);
     pr.reconcile(player({ x: 200 }), 0, WORLD);

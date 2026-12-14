@@ -4,7 +4,7 @@
   "private": true,
   "author": "Lokesh Mahadule",
   "license": "SEE LICENSE IN LICENSE",
-  "description": "STRIKE SQUAD - a server-authoritative co-op run-and-gun mission game for up to 8 friends",
+  "description": "ASTRA SAGA - mythology-inspired co-op action game with premium hero presentation and cinematic UI",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -40,7 +40,10 @@
     "publish:github": "tsx scripts/publish-github.ts",
     "build:crazygames": "npm run build:crazygames -w client",
     "package:crazygames": "npm run build:crazygames && tsx scripts/package-crazygames.ts",
-    "release:preflight": "node scripts/release-preflight.mjs"
+    "release:preflight": "node scripts/release-preflight.mjs",
+    "verify:rebirth:assets": "node scripts/rebirth-asset-audit.mjs",
+    "verify:rebirth:report": "node scripts/rebirth-qa-report.mjs",
+    "verify:rebirth": "npm run release:preflight && npm run verify:rebirth:assets && npm run verify:rebirth:report"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261029.1",

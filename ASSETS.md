@@ -40,3 +40,13 @@ The atlas is committed, so a normal build needs nothing extra. To change which e
 
 Kenney's pictures are shrunk to a 64 px cell and posterised (Warped City's pixel art is copied untouched), and the game draws effects at world resolution and
 blows them up with hard edges (`Renderer.pixelated`), so they sit on the same pixel grid as the sprites.
+
+## Oath of Dawn additions
+
+`client/src/assets/oath/realm-01.webp` through `realm-10.webp`: original geometric elemental motifs and compositions made using the project’s existing parallax artwork. `tools/build_oath_art.py` regenerates them and the PNG PWA icons. No newly downloaded assets or paid services are used. The inherited artwork remains subject to its existing provenance and license notices.
+
+### Soul art pass
+`client/src/assets/oath/heroes/hero-0.webp` through `hero-7.webp` are original generated character concept illustrations from this project conversation; they are used for selection/menu artwork, not replacement skeletal parts. The concept lineup and visual target are in `art3d/oath-art-direction/`. The offline Animation Lab embeds existing rig assets and the new illustrations for local visual QA. See `SOUL_ART_PASS.md` for verification and limitations.
+
+## Mythic art production
+See `MYTHIC_ART_RELEASE.md` for new actual live atlas assets, generator source, preview and verification limitations.

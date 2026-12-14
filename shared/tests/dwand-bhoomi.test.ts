@@ -54,8 +54,7 @@ describe('Dwand Bhoomi layout', () => {
   const L = getMission('astra-9');
   it('akhadas of mud, its own rakshasas, and Jodasur at the end', () => {
     expect(L.own).toBe(true);
-    // one gate only: the senapati's arena (the mini-boss halfway), which opens when he falls
-    expect(L.gates.filter((g) => !g.fire)).toHaveLength(1);
+    expect(L.gates.filter((g) => !g.fire)).toHaveLength(0);
     expect(L.arenas.filter((a) => !a.boss)).toHaveLength(0);
     expect(L.fields.filter((f) => f.kind === 'mud').length).toBeGreaterThanOrEqual(2);
     expect(new Set(L.enemies.map((e) => e.kind))).toEqual(new Set(['pehlwan', 'gadadhar', 'slinger']));

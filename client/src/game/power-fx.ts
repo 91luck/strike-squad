@@ -1,3 +1,5 @@
+import { drawRebirthPower } from './rebirth-art';
+import { drawPowerSignature } from './soul-fx';
 import {
   isPower,
   type FieldDef,
@@ -54,6 +56,7 @@ export function drawPowerPickup(
   altar: boolean,
   nowMs: number,
   label: (t: string, x: number, y: number, c: string, s: number) => void,
+  ornate = true,
 ): void {
   const [hi, lo] = POWER_COLOR[kind];
   ctx.save();
@@ -76,6 +79,8 @@ export function drawPowerPickup(
   ctx.beginPath();
   ctx.arc(x, y, 10.5, 0, TAU);
   ctx.fill();
+  drawRebirthPower(ctx, kind, x, y, nowMs, ornate);
+  if (ornate) drawPowerSignature(ctx, kind, x, y, hi, lo, nowMs);
   drawSymbol(ctx, kind, x, y, nowMs);
   label(POWER_LABEL[kind], x, y - 22, hi, 10);
 }

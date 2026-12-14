@@ -6,7 +6,7 @@
  * Chandan Vatika at the rest stop. World coordinates.
  */
 
-import { bossReady, drawLimb, drawPart, rigHead } from './boss3d';
+import { bossReady, drawLimb, drawPart } from './boss3d';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -346,9 +346,7 @@ export interface SaptashirView {
   heads: number;
   /** charging pralay */
   shirsha: boolean;
-  ids: { tenfire: number; moonblade: number; meteors: number; leap: number; cleave: number };
-  /** his floor (y of the arena's ground): his shadow stays there while he leaps */
-  floor: number;
+  ids: { tenfire: number; moonblade: number; meteors: number };
 }
 
 /**
@@ -385,52 +383,6 @@ export function drawSaptashir(ctx: Ctx, x: number, y: number, nowMs: number, v: 
     return;
   }
   const k = v.wind > 0 ? Math.min(1, v.tt / v.wind) : 1;
-  // the leap: he sinks into a crouch (a red mark flares where he stands), then flies; his shadow stays on the floor
-  const leaping = v.at === v.ids.leap;
-  const air = Math.max(0, v.floor - y);
-  if (leaping || air > 2) {
-    const s = Math.max(0.25, 1 - air / 220);
-    ctx.save();
-    ctx.globalAlpha = 0.45 * s;
-    ctx.fillStyle = leaping && v.tt < v.wind ? '#7f1d1d' : '#000';
-    ctx.beginPath();
-    ctx.ellipse(x, v.floor + 2, 70 * s, 12 * s, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    if (leaping && v.tt < v.wind) glow(ctx, x, v.floor - 6, 60 + k * 50, 'rgba(239,68,68,0.35)');
-  }
-  // the sweep: Moonblade drawn back low (a cold glow grows along the ground in front of him), then a crescent
-  if (v.at === v.ids.cleave) {
-    if (v.tt < v.wind) glow(ctx, x - 140, y - 20, 40 + k * 70, 'rgba(186,230,253,0.4)');
-    else if (v.tt < v.wind + 8) {
-      const f = (v.tt - v.wind) / 8;
-      ctx.save();
-      ctx.globalAlpha = 1 - f;
-      ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 14 * (1 - f) + 3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.ellipse(
-        x - 90,
-        y - 26,
-        130,
-        34,
-        0,
-        Math.PI * 0.55,
-        Math.PI * (0.55 + 0.9 * Math.min(1, f * 2 + 0.3)),
-      );
-      ctx.stroke();
-      ctx.restore();
-      glow(ctx, x - 150, y - 24, 90 * (1 - f), 'rgba(186,230,253,0.5)');
-    }
-  }
-  const squash = leaping && v.tt < v.wind ? k : 0;
-  const tilt = leaping && v.tt >= v.wind ? -0.12 * Math.sin(Math.min(1, air / 150) * Math.PI * 0.5) : 0;
-  const lunge = v.at === v.ids.cleave ? (v.tt < v.wind ? -0.06 * k : 0.1) : 0;
-  ctx.translate(x, y);
-  ctx.rotate(tilt + lunge);
-  ctx.scale(1 + squash * 0.1, 1 - squash * 0.14);
-  ctx.translate(-x, -y);
   if (v.shirsha) {
     glow(ctx, x, y - 120, 200 * Math.min(1, v.tt / 60 + 0.3), 'rgba(250,204,21,0.45)');
     glow(ctx, x, y - 120, 90, 'rgba(255,255,255,0.4)');
@@ -519,23 +471,13 @@ export function drawSaptashir(ctx: Ctx, x: number, y: number, nowMs: number, v: 
   ctx.stroke();
   // seven heads in a row over his shoulders: the middle one his own
   for (let i = 0; i < 7; i++) {
-    // painted and rigged: his own skull is the rig's (the middle one); the other six fan out round it like a
-    // crown, three either side
-    if (r3 && i === 3) continue;
-    const fan = (i - 3) * 0.5;
-    const own = rigHead('saptashir') ?? { x, y: y - 150 };
-    const hx = r3 ? own.x + Math.sin(fan) * 46 : x - 54 + i * 18;
-    const hy = r3 ? own.y - 8 - Math.cos(fan) * 26 : y - 192 + Math.abs(i - 3) * 5;
+    const hx = x - 54 + i * 18;
+    const hy = y - 192 + Math.abs(i - 3) * 5;
     // heads fall from the outside in: the last to stand is the middle
     const order = [3, 2, 4, 1, 5, 0, 6];
     const on = order.indexOf(i) < v.heads;
     if (r3) {
-      // (smaller than his own, so the crown frames his face instead of hiding it)
-      ctx.save();
-      ctx.translate(hx, hy);
-      ctx.scale(0.72, 0.72);
-      drawPart(ctx, 'saptashir', on ? 'head' : 'stump', 0, 0);
-      ctx.restore();
+      drawPart(ctx, 'saptashir', on ? 'head' : 'stump', hx, hy);
       if (on && v.at === v.ids.tenfire && v.tt < v.wind)
         glow(ctx, hx, hy + 4, 10 + k * 8, 'rgba(249,115,22,0.6)');
       if (!on) glow(ctx, hx, hy + 2, 10 + Math.sin(t * 6 + i) * 3, 'rgba(250,204,21,0.5)');

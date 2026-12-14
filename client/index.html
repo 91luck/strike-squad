@@ -8,13 +8,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1b211e" />
+    <meta name="theme-color" content="#17131b" />
     <meta name="author" content="Lokesh Mahadule" />
     <meta
       name="description"
-      content="STRIKE SQUAD - free co-op run-and-gun missions for up to 8 friends in your browser. Dash, slide, knife and unleash hero super moves against three giant bosses."
+      content="Astra Saga: Oath of Dawn — a myth-inspired action adventure across ten realms, solo or with up to eight allies."
     />
-    <meta property="og:title" content="STRIKE SQUAD: Co-op Missions" />
+    <meta property="og:title" content="Astra Saga: Oath of Dawn" />
     <meta
       property="og:description"
       content="Up to 8 friends, one mission. Free in your browser - no download, no sign-up."
@@ -22,7 +22,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>STRIKE SQUAD: Astra Saga</title>
+    <title>Astra Saga — Oath of Dawn | Strike Squad</title>
   </head>
   <body>
     <a class="skip-link" href="#app">Skip to game</a>
@@ -36,10 +36,10 @@
         <canvas id="attract" class="attract" aria-hidden="true"></canvas>
         <div class="menu-panel">
           <h1 id="title" class="logo">
-            <span class="logo-line">Strike</span><span class="logo-line two">Squad</span>
-            <small class="logo-saga">Astra Saga</small>
+            <span class="logo-line">Astra</span><span class="logo-line two">Saga</span>
+            <small class="logo-saga">Oath of Dawn</small>
           </h1>
-          <p class="tagline">Ten divine astras. Twenty-two giant asuras. Solo, or with up to 8 friends.</p>
+          <p class="tagline">Restore the stolen dawn. Master ten realms. Fight alone or with up to seven allies.</p>
           <div id="player-card" class="player-card" data-testid="player-card">
             <b id="pc-level" class="pc-level" data-testid="pc-level">LV 1</b>
             <div
@@ -60,23 +60,24 @@
             <button id="btn-daily" class="pc-weekly pc-daily" type="button" data-testid="btn-daily">
               Daily trial
             </button>
+            <small id="pc-mastery" class="pc-next mastery-line"></small>
             <small id="pc-next" class="pc-next" data-testid="pc-next"></small>
           </div>
           <label class="field">
-            <span>Your callsign</span>
+            <span>Your warrior name</span>
             <input
               id="name-input"
               type="text"
               maxlength="16"
               autocomplete="nickname"
               spellcheck="false"
-              placeholder="e.g. Rocket_07"
+              placeholder="e.g. Dawn_07"
               data-testid="name-input"
             />
           </label>
           <div class="menu-actions">
             <button id="btn-saga" class="btn primary hazard" type="button" data-testid="btn-saga">
-              ▶ Play Astra Saga<small id="saga-next">Stage 1 · Agnivan</small>
+              Begin the journey<small id="saga-next">Stage 1 · Agnivan</small>
             </button>
             <button id="btn-create" class="btn" type="button" data-testid="btn-create">
               Play with friends<small>Get an invite link · up to 8</small>
@@ -103,20 +104,26 @@
               </button>
             </div>
           </div>
+          <div class="compact-hero" aria-label="Choose warrior"><button id="compact-hero-prev" class="round-btn" type="button" aria-label="Previous warrior">‹</button><span id="compact-hero-name"></span><button id="compact-hero-next" class="round-btn" type="button" aria-label="Next warrior">›</button></div>
           <nav class="menu-links" aria-label="More">
             <button id="btn-install" class="link not-portal" type="button" hidden>Install app</button>
             <a href="#" id="link-privacy" class="link">Privacy</a>
           </nav>
           <p class="credit" data-testid="credit">Developed by Lokesh Mahadule · © 2026 All rights reserved</p>
         </div>
-        <aside class="hero-stage" aria-label="Your selected operative">
-          <div class="hero-stage-kicker"><span class="hero-live-dot"></span> ACTIVE OPERATIVE</div>
+        <aside class="hero-stage" aria-label="Your selected warrior">
+          <div class="hero-stage-kicker"><span class="hero-live-dot"></span> CHOOSE YOUR OATHBEARER</div>
           <div class="hero-spot" aria-hidden="true"></div>
+          <div class="hero-visual-modes" aria-label="Warrior preview mode">
+            <button id="hero-mode-art" type="button" aria-pressed="false">Illustration</button>
+            <button id="hero-mode-live" type="button" aria-pressed="true">Live animation</button>
+          </div>
+          <img id="hero-illustration" alt="" width="384" height="480" decoding="async" hidden />
           <canvas id="hero-canvas" width="640" height="640" aria-hidden="true"></canvas>
           <div class="hero-pick">
             <button id="btn-hero-prev" class="round-btn" type="button" aria-label="Previous hero">‹</button>
             <div class="hero-meta">
-              <b id="hero-name" data-testid="hero-name">Blaze</b>
+              <b id="hero-name" data-testid="hero-name">Arivaan</b>
               <span id="hero-tag"></span>
               <span id="hero-perk" class="hero-perk" data-testid="hero-perk"></span>
             </div>
@@ -149,6 +156,7 @@
               🏆 Trophies
             </button>
           </div>
+          <p id="saga-mastery" class="mastery-line" aria-live="polite"></p>
           <ol id="saga-grid" class="saga-grid" data-testid="saga-grid"></ol>
           <div class="saga-opts">
             <label class="field">
@@ -223,14 +231,14 @@
             />
           </label>
           <label class="field">
-            <span>Your callsign</span>
+            <span>Your warrior name</span>
             <input
               id="join-name"
               type="text"
               maxlength="16"
               autocomplete="nickname"
               spellcheck="false"
-              placeholder="e.g. Rocket_07"
+              placeholder="e.g. Dawn_07"
               data-testid="join-name"
             />
           </label>
@@ -654,6 +662,7 @@
             </div>
             <ul id="reward-list" class="reward-list" data-testid="reward-list"></ul>
           </div>
+          <section id="result-mastery" class="mastery-result" hidden aria-label="Realm mastery"></section>
           <div id="result-next" class="up-next" data-testid="result-next" hidden></div>
           <div id="result-awards" class="awards" data-testid="awards"></div>
           <table class="board" data-testid="scoreboard">
@@ -983,7 +992,7 @@
           <p>STRIKE SQUAD collects as little as possible:</p>
           <ul>
             <li>
-              Your callsign is shown to players in your squad and kept in the server's memory while you are
+              Your warrior name is shown to players in your squad and kept in the server's memory while you are
               connected, plus a short reconnect window.
             </li>
             <li>

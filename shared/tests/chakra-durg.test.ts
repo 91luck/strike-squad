@@ -28,8 +28,7 @@ describe('Chakra Durg layout', () => {
   const L = getMission('astra-8');
   it('a bhanwarvyuh of turning rings that closes behind; its own rakshasas; Suryakavach at the seventh gate', () => {
     expect(L.own && L.vyuh).toBe(true);
-    // one gate only: the senapati's arena (the mini-boss halfway), which opens when he falls
-    expect(L.gates).toHaveLength(1);
+    expect(L.gates).toHaveLength(0);
     expect(L.arenas.filter((a) => !a.boss)).toHaveLength(0);
     expect(L.fields.filter((f) => f.kind === 'belt').length).toBeGreaterThanOrEqual(3);
     expect(new Set(L.fields.filter((f) => f.kind === 'belt').map((f) => Math.sign(f.power)))).toEqual(

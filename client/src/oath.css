@@ -1,0 +1,125 @@
+/* Oath of Dawn — restrained gold, obsidian, sandalwood and jade; existing layout IDs stay stable. */
+:root {
+  --bg:#14121a; --bg2:#26202b; --panel:rgba(25,20,29,.94); --panel-solid:#211b25;
+  --panel-hi:#352b35; --line:rgba(226,187,116,.23); --ink:#fff4dc; --dim:#c2b4a3;
+  --primary:#f3ca79; --primary-2:#bd7938; --primary-ink:#281a16; --focus:#fff0bb;
+  --radius:9px;
+}
+body {background:radial-gradient(ellipse at 75% 10%,#382b32 0%,#14121a 65%);}
+.menu::after {background:linear-gradient(90deg,#110f18f7 0%,#17131bed 24%,#17131b9c 47%,#17131b16 73%),linear-gradient(0deg,#100d18cc,transparent 45%);}
+.menu-panel {max-width:490px; padding-left:max(28px,calc(4vw + env(safe-area-inset-left)));}
+.logo {transform:none; line-height:.88; margin-bottom:15px;}
+.logo-line,.logo-line.two {display:inline-block; margin-left:0; font-family:Georgia,'Times New Roman',serif; font-weight:bold; font-size:clamp(2.9rem,6vw,5.2rem); letter-spacing:-.055em; background:linear-gradient(180deg,#fff6db 8%,#f7d793 46%,#b87336 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-stroke:0; color:transparent; filter:drop-shadow(0 3px 0 #472b1f) drop-shadow(0 8px 14px #100e16);}
+.logo-line.two {margin-left:.12em;}
+.logo small.logo-saga {display:block;width:max-content;margin:11px 0 0;padding:4px 0;color:#f8d99c;background:none;border-radius:0;border-top:1px solid #b78b55;border-bottom:1px solid #b78b55;box-shadow:none;transform:none;font:600 12px var(--ui);letter-spacing:.34em;}
+.tagline {font-size:15px;color:#e1c9ab;max-width:38ch;}
+.btn {--b:#3b3039;--b2:#251f2b;--edge:#130f19;border:1px solid #82664a80;border-radius:8px;box-shadow:inset 0 1px 0 #eac48a20,0 3px 0 var(--edge),0 7px 16px #0c0a11a0;letter-spacing:.015em;}
+.btn.primary {--b:#fce1a1;--b2:#ce8d48;--edge:#6b422a;border-color:#f0d59b;color:#291e19;}
+.menu-actions .btn.primary.hazard {min-height:62px;animation:none;font-size:clamp(1.05rem,2vw,1.65rem);text-align:center;align-items:center;}
+.menu-actions .btn:not(.primary):not(.small) {min-height:44px;font-size:14px;}
+.btn.ghost {--b:#332a34;--b2:#241e29;--edge:#151019;}
+.round-btn {background:linear-gradient(#483741,#221c28);border:1px solid #b98d52aa;color:#ffe6ae;box-shadow:0 3px 0 #100e17;}
+.sheet,.modal {border-radius:12px;border:1px solid #bc935d66;background:linear-gradient(160deg,#2d2430f7,#18141ef7);box-shadow:0 20px 50px #090711cc;}
+.sheet::before {height:2px;background:linear-gradient(90deg,transparent,#e3b66d,transparent);}
+.sheet h2 {font-family:Georgia,'Times New Roman',serif;font-weight:700;color:#f7dfaf;letter-spacing:.01em;}
+input[type='text'],select {border-radius:6px;border:1px solid #98744b88;background:#14121ae8;}
+.hero-stage {width:min(44vw,490px);right:max(4vw,calc(16px + env(safe-area-inset-right)));gap:6px;bottom:calc(6vh + env(safe-area-inset-bottom));}
+.hero-stage-kicker {font-weight:600;color:#f0d098;letter-spacing:.24em;}
+.hero-live-dot {background:#e8be75;box-shadow:0 0 12px #e8be75;}
+#hero-canvas {width:min(100%,380px);height:auto;aspect-ratio:1;filter:drop-shadow(0 14px 16px #0d0a14b0);}
+.hero-spot {background:radial-gradient(closest-side,color-mix(in srgb,var(--hero) 55%,#e1b36b),transparent 72%);}
+.hero-pick {border-radius:8px;background:linear-gradient(180deg,#302632f5,#17131df5);border-color:#c79a5c99;box-shadow:0 12px 32px #0c0911b0;}
+.hero-meta b {font-family:Georgia,serif;font-weight:bold;color:#ffe2aa;font-size:1.5rem;}
+.compact-hero {display:none;align-items:center;justify-content:space-between;gap:6px;color:#f4d39c;font-size:12px;font-weight:bold;}
+.compact-hero .round-btn {width:30px;height:30px;flex:none;font-size:20px;}
+.player-card {background:linear-gradient(110deg,#2b222de8,#19151fe8);border-color:#a37b4c66;}
+.mastery-line {color:#e9bc75;font-weight:600;font-size:12px;}
+#pc-mastery {grid-column:1/-1;}
+.saga-grid {gap:10px;}
+.saga-card {isolation:isolate;overflow:hidden;min-height:164px;justify-content:flex-end;padding:26px 5px 9px;background:linear-gradient(0deg,#16111beF 0%,#16111bd9 30%,#16111b30 100%),var(--realm) center/cover no-repeat;border-color:#ad89585c;color:#fff2db;text-shadow:0 2px 5px #07060c;}
+.saga-card.next {border-color:#ffe1a0;box-shadow:0 0 0 1px #d0a061,0 0 16px #e1a34c35;}
+.saga-card.locked {opacity:.72;filter:saturate(.58);}
+.saga-card .saga-num {color:#f9e0ae;top:7px;left:9px;font-size:11px;letter-spacing:.14em;}
+.saga-card .saga-icon {position:absolute;top:13px;right:9px;font-size:20px;}
+.saga-card b {font-family:Georgia,serif;font-size:1.04rem;font-weight:bold;}
+.saga-card small {color:#e6cda9;}
+.realm-mastery {font-size:10px;color:#ffdb92;letter-spacing:.05em;}
+.mastery-result {display:grid;gap:8px;padding:12px;border:1px solid #bf965d77;border-radius:8px;background:#211b28;margin:12px 0;}
+.mastery-result b {color:#f5d69e;}
+.mastery-result small {color:#cbb7a1;}
+.mastery-seals {display:flex;flex-wrap:wrap;gap:6px;}
+.mastery-seals span {border:1px solid #b78b555c;border-radius:5px;padding:4px 7px;font-size:12px;}
+.mastery-seals .earned {color:#ffdb92;background:#62432c5c;}
+.mastery-seals .pending {color:#b5a5a1;}
+.hud-card,.hud-chip,.hud-mid,.hud-net {border-color:#b78b5566;}
+.result-title[data-result='win'] {color:#f5d69e;}
+@media(max-width:860px) and (min-height:641px), (max-width:520px), (max-height:340px) {
+  .compact-hero {display:flex;}
+}
+@media(max-width:720px) and (min-height:641px) {
+  .menu::after {background:linear-gradient(180deg,#17131b80,#17131bf2 35%);}
+  .menu-panel {max-width:none;padding:24px 16px;}
+  .saga-card {min-height:132px;}
+}
+@media(max-height:640px) {
+  .logo {margin-bottom:5px;}
+  .logo-line,.logo-line.two {font-size:2.15rem;}
+  .logo small.logo-saga {display:none;}
+  .menu-panel {max-width:min(520px,calc(100% - 230px));padding:10px 14px 8px max(16px,env(safe-area-inset-left));}
+  .menu-actions {gap:6px;margin:4px 0 8px;}
+  .menu-actions .btn.primary.hazard {min-height:42px;font-size:1.1rem;}
+  .menu-actions .btn:not(.primary):not(.small) {min-height:36px;padding:5px 8px;font-size:12px;}
+  .hero-stage {width:min(42vw,380px);right:12px;bottom:8px;transform:none;}
+  #hero-canvas {width:min(100%,calc(100vh - 105px));}
+  .hero-stage-kicker {font-size:9px;}
+  .hero-pick {padding:5px 8px;grid-template-columns:34px minmax(90px,165px) 34px;gap:4px;}
+  .hero-pick .round-btn {width:32px;height:32px;}
+  .hero-meta b {font-size:1.05rem;}
+  .hero-meta span {font-size:10px;}
+  .saga-card {min-height:118px;}
+}
+@media(max-width:520px),(max-height:340px) {
+  .hero-stage {display:none;}
+  .menu-panel {max-width:none;}
+  .compact-hero {max-width:360px;}
+}
+@media(max-height:340px) { .menu-panel .player-card {gap:2px 6px;} .menu-actions .btn.primary.hazard {min-height:38px;} }
+@media(prefers-reduced-motion:reduce) { .btn,.saga-card {transition:none;} }
+body.reduce-motion .btn,body.reduce-motion .saga-card {transition:none;}
+
+.saga-card[data-realm="1"]{--realm:url("./assets/oath/realm-01.webp");}
+.saga-card[data-realm="2"]{--realm:url("./assets/oath/realm-02.webp");}
+.saga-card[data-realm="3"]{--realm:url("./assets/oath/realm-03.webp");}
+.saga-card[data-realm="4"]{--realm:url("./assets/oath/realm-04.webp");}
+.saga-card[data-realm="5"]{--realm:url("./assets/oath/realm-05.webp");}
+.saga-card[data-realm="6"]{--realm:url("./assets/oath/realm-06.webp");}
+.saga-card[data-realm="7"]{--realm:url("./assets/oath/realm-07.webp");}
+.saga-card[data-realm="8"]{--realm:url("./assets/oath/realm-08.webp");}
+.saga-card[data-realm="9"]{--realm:url("./assets/oath/realm-09.webp");}
+.saga-card[data-realm="10"]{--realm:url("./assets/oath/realm-10.webp");}
+
+/* Illustration is deliberately distinct from the actual live skeletal animation preview. */
+.hero-visual-modes {position:relative;display:flex;gap:2px;padding:3px;border:1px solid #b78b555c;border-radius:7px;background:#17131de6;pointer-events:auto;}
+.hero-visual-modes button {font:600 10px var(--ui);color:#c7b7a1;border:0;border-radius:4px;background:none;padding:5px 9px;cursor:pointer;}
+.hero-visual-modes button[aria-pressed="true"] {background:#694b32;color:#fff1d2;}
+.hero-visual-modes button:focus-visible {outline:2px solid #ffe2a4;}
+#hero-illustration {position:relative;width:min(100%,340px);height:clamp(100px,40vh,340px);object-fit:contain;object-position:center;filter:drop-shadow(0 12px 14px #0009);mask-image:linear-gradient(0deg,transparent,#000 5%,#000 97%,transparent);}
+#hero-illustration[hidden],#hero-canvas[hidden] {display:none!important;}
+.hero-card-illustration {object-fit:contain;object-position:center;background:#242227;border:1px solid color-mix(in srgb,var(--c) 40%,#5f4b3a);}
+@media(max-height:640px) {#hero-illustration {width:min(100%,calc(100vh - 145px));height:clamp(70px,calc(100vh - 145px),280px);} #hero-canvas {width:min(100%,calc(100vh - 145px));} .hero-visual-modes button {padding:3px 7px;font-size:9px;}}
+
+/* Rebirth: indigo lacquer, warm gold inlay and accessible game-state contrast. */
+:root {--bg:#101222;--bg2:#20243c;--panel:rgba(18,21,36,.96);--panel-solid:#1a1f34;--panel-hi:#29314c;--line:rgba(231,192,116,.28);--ink:#fff6e6;--dim:#b9bfd1;--primary:#f6d08c;--primary-2:#bf833d;--primary-ink:#1e1721;--focus:#fff4c2;}
+.menu::after{background:linear-gradient(90deg,#0d1021fa 0%,#101427eb 24%,#11162b85 51%,#12172b10 80%),linear-gradient(0deg,#0d1021cf,transparent 55%);}
+.menu-panel .tagline{color:#d9dbeb;}
+.sheet,.modal{background:linear-gradient(155deg,#2d3550fa,#131629fa 62%);border-color:#b9945f90;box-shadow:0 22px 54px #070913db,inset 0 0 0 3px #171b2e;}
+.btn{--b:#39445f;--b2:#20273c;--edge:#101327;border-color:#c5a16886;}
+.btn.primary{--b:#ffdfa0;--b2:#bc7d38;--edge:#63401f;color:#171524;}
+.btn:focus-visible,.round-btn:focus-visible,.saga-card:focus-visible{outline:2px solid #fff1c4;outline-offset:3px;}
+.hero-pick{background:linear-gradient(150deg,#313a57f5,#15192dee);border-color:#d6aa68a0;}
+.hero-stage-kicker{color:#ffe1a7;letter-spacing:.25em;}
+#hero-canvas{filter:drop-shadow(0 10px 11px #090c18b8);}
+.hud-card,.hud-chip,.hud-mid,.hud-net{background:linear-gradient(160deg,#26304adf,#111528e9);border-color:#d0a86d99;}
+.saga-card{border:1px solid #ac895c9a;box-shadow:0 6px 12px #0b102266;}
+.saga-card:not(.locked):hover{border-color:#ffe4a4;}
+@media(max-width:720px) and (min-height:641px){.menu::after{background:linear-gradient(180deg,#11162b70,#11162bf2 42%);}}

@@ -19,6 +19,8 @@
  * the old frames.
  */
 
+import { strikeChoreography } from './soul-fx';
+
 type Ctx = CanvasRenderingContext2D;
 type V = [number, number];
 
@@ -102,7 +104,7 @@ export interface RigInput {
   crouch: boolean;
   slide: boolean;
   dash: boolean;
-  /** melee ticks left (0 = not swinging) */
+  /** elapsed melee animation phase 1..10 (0 = not swinging) */
   melee: number;
   /** air jumps left (0 just after the double jump: the flip) */
   airJumps: number;
@@ -129,7 +131,19 @@ interface Pose {
   knife: boolean;
 }
 
+// Art-only motion profiles: stride, cadence, torso lean, landing weight, idle tempo.
+// The distance-based cycle and authoritative simulation remain unchanged.
+const MOTION: Record<string, readonly [number, number, number, number, number]> = {
+  h0: [1,1,1,1,1], h1: [1.05,1.15,.8,.72,1.2], h2: [.82,.82,1.22,1.4,.76],
+  h3: [1.16,1.22,1.35,.65,1.35], h4: [.93,.95,1.08,1.12,.95], h5: [1.09,1.06,.72,.8,.84],
+  h6: [1.12,1.12,.92,.76,1.14], h7: [.88,.86,.85,1.28,.82],
+  'v-gadadhar':[.8,.78,1.24,1.35,.75], 'v-pehlwan':[.86,.8,1.2,1.4,.72],
+  'v-dancer':[1.15,1.18,1.1,.7,1.3], 'v-imp':[1.12,1.2,1.2,.7,1.3],
+  'v-rathi':[1.08,1.12,1.4,1.08,1.1], 'v-archer':[.95,1.1,.8,.9,1.1],
+};
+const DEFAULT_MOTION = [1,1,1,1,1] as const;
 function pose(inp: RigInput, aimDeg: number): Pose {
+  const [stride, cadence, weightLean, weight, idleTempo] = MOTION[inp.key] ?? DEFAULT_MOTION;
   const a: Record<string, number> = {};
   let lean = 0;
   let rootZ = 0.78;
@@ -153,17 +167,21 @@ function pose(inp: RigInput, aimDeg: number): Pose {
     aim = -60;
     arms = 'down';
   } else if (inp.melee > 0) {
-    const strike = Math.sin(inp.nowMs / 48);
-    legs(28 + strike * 3, -12, -20 - strike * 2, -10);
-    lean = inp.melee >= 4 ? 1.5 + strike * 1.5 : 10 + strike * 2.5;
-    arms = inp.melee >= 4 ? 'melee0' : 'melee1';
+    // Snapshot ml is elapsed phase 1..10, not remaining ticks. Keep both hands on the weapon.
+    const strike = strikeChoreography(inp.melee / 10, inp.key);
+    legs(18 + strike.reach * 120, -14, -19, -13);
+    lean = strike.lean;
+    rootZ -= strike.dip;
+    rootX = strike.reach;
+    aim = strike.aim;
+    arms = 'ik';
   } else if (inp.slide) {
     rootZ = 0.32;
     legs(80, -5, 40, -95);
     lean = -30;
   } else if (inp.dash) {
     legs(30, -40, -45, -30);
-    lean = 22;
+    lean = 22 * weightLean;
   } else if (inp.crouch) {
     rootZ = 0.5;
     rootX = -0.06;
@@ -187,7 +205,7 @@ function pose(inp: RigInput, aimDeg: number): Pose {
     }
   } else if (Math.abs(inp.vx) > 1) {
     // The run cycle follows signed world distance: it stays continuous when the hero reverses direction.
-    const ph = (inp.x / 72) * Math.PI * 2;
+    const ph = (inp.x / 72) * Math.PI * 2 * cadence;
     const s = Math.sin(ph);
     const c = Math.cos(ph);
     const speed = Math.min(1, Math.abs(inp.vx) / 260);
@@ -195,7 +213,7 @@ function pose(inp: RigInput, aimDeg: number): Pose {
       ['n', 1],
       ['f', -1],
     ] as const) {
-      set(`thigh_${side}`, 38 * s * k * (0.6 + 0.4 * speed));
+      set(`thigh_${side}`, 38 * s * k * (0.6 + 0.4 * speed) * stride);
       const bend = Math.max(0, -Math.cos(ph + (k > 0 ? 0 : Math.PI))) * 75 + 8;
       set(`shin_${side}`, -bend);
     }
@@ -203,12 +221,12 @@ function pose(inp: RigInput, aimDeg: number): Pose {
     // mechanical silhouette. The amplitude scales with speed, but never changes movement physics.
     rootZ = 0.78 - 0.018 + Math.abs(c) * (0.025 + 0.018 * speed);
     rootX = Math.sin(ph) * 0.025 * speed;
-    lean = 5 + 7 * speed + s * 2.2;
+    lean = (5 + 7 * speed + s * 2.2) * weightLean;
   } else {
     // idle: weight on the back leg, breathing
-    const breath = Math.sin(inp.nowMs / 610);
+    const breath = Math.sin(inp.nowMs / 610 * idleTempo);
     const settle = Math.sin(inp.nowMs / 1750 + 0.8);
-    rootZ = 0.78 - 0.009 + breath * 0.012;
+    rootZ = 0.78 - 0.009 + breath * 0.012 / weight;
     rootX = settle * 0.012;
     legs(6 + breath * 1.4, -4 - Math.max(0, breath) * 2, -6 - breath * 1.1, -4);
     // Tiny head/shoulder counter-motion gives the idle pose a living, alert quality.
@@ -218,6 +236,7 @@ function pose(inp: RigInput, aimDeg: number): Pose {
 }
 
 interface State {
+  key: string;
   ang: Record<string, number>;
   rootZ: number;
   rootX: number;
@@ -305,16 +324,19 @@ export class RigDraw {
     if (!rig || !rig.ready) return null;
     const M = rig.meta;
     const J = M.joints;
+    // Keep the higher-resolution enemy atlas from multiplying per-actor canvas memory.
+    const q = Math.min(Q, (inp.key.startsWith('v-') ? 2.5 : 3.125) / M.ss);
     let st = this.states.get(inp.id);
-    if (!st) {
+    if (!st || st.key !== inp.key) {
       const ss = M.ss;
       const mk = (): HTMLCanvasElement => {
         const c = document.createElement('canvas');
-        c.width = Math.ceil(FW * ss * Q);
-        c.height = Math.ceil(FH * ss * Q);
+        c.width = Math.ceil(FW * ss * q);
+        c.height = Math.ceil(FH * ss * q);
         return c;
       };
       st = {
+        key: inp.key,
         ang: {},
         rootZ: 0.78,
         rootX: 0,
@@ -368,7 +390,7 @@ export class RigDraw {
     const land = Math.max(0, 1 - (inp.nowMs - st.landMs) / 160);
     const flinch = Math.max(0, 1 - (inp.nowMs - st.hurtMs) / 220);
     const lean = P.lean - flinch * 14;
-    const rootZ = st.rootZ - land * 0.07;
+    const rootZ = st.rootZ - land * 0.07 * (MOTION[inp.key] ?? DEFAULT_MOTION)[3];
 
     // ---- forward kinematics (canvas angles: -Blender degrees)
     const local: Record<string, number> = {};
@@ -456,9 +478,27 @@ export class RigDraw {
       const j = part.joint;
       const p = pos[j];
       if (!p) continue;
-      c.setTransform(Q, 0, 0, Q, (CX + p[0]) * ss * Q, (FY + p[1]) * ss * Q);
-      c.rotate(wang[j] as number);
-      c.drawImage(rig.img, part.x, part.y, part.w, part.h, -part.px, -part.py, part.w, part.h);
+      c.setTransform(q, 0, 0, q, (CX + p[0]) * ss * q, (FY + p[1]) * ss * q);
+      // Cloth responds to momentum independently of the spine. The pivot and every collision remain unchanged.
+      const cape = key === 'cape' && !inp.down
+        ? Math.min(0.34, Math.abs(inp.vx) / 900) + (inp.dash ? 0.22 : 0) + Math.sin(inp.nowMs / 190 + inp.x / 80) * 0.045 + Math.min(0.10, Math.max(-0.10, inp.vy / 2100))
+        : 0;
+      c.rotate((wang[j] as number) - cape);
+      if (key === 'cape' && !inp.down && Math.abs(inp.vx) > 16) {
+        // Four overlapping fabric bands. The shoulder stays pinned while the hem follows velocity and air motion.
+        const wave = Math.min(12, Math.abs(inp.vx) * .035) * M.ss / 5;
+        const bands = 4;
+        for (let i = 0; i < bands; i++) {
+          const y0 = Math.floor(i * part.h / bands);
+          const y1 = Math.min(part.h, Math.ceil((i + 1) * part.h / bands) + 1);
+          const u = i / (bands - 1);
+          const dx = u * u * wave * Math.sin(inp.nowMs / 95 - u * 2.2 + inp.x / 150);
+          c.drawImage(rig.img, part.x, part.y + y0, part.w, y1 - y0,
+            -part.px + dx, -part.py + y0, part.w, y1 - y0);
+        }
+      } else {
+        c.drawImage(rig.img, part.x, part.y, part.w, part.h, -part.px, -part.py, part.w, part.h);
+      }
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
     // the outline's silhouette: the same shape in one dark colour
@@ -474,9 +514,9 @@ export class RigDraw {
     return {
       img: st.canvas,
       sil: st.sil,
-      ox: CX * ss * Q,
-      oy: FY * ss * Q,
-      scale: ss * HD * Q,
+      ox: CX * ss * q,
+      oy: FY * ss * q,
+      scale: ss * HD * q,
       muzzleX: mz[0] / HD,
       muzzleY: mz[1] / HD,
     };

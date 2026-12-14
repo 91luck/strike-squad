@@ -15,6 +15,7 @@ export type SfxName =
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   volume = 0.6;
   muted = false;
 
@@ -54,10 +55,14 @@ export class Sfx {
     const t = ctx.currentTime;
     switch (name) {
       case 'fire':
-        this.tone(t, 620, 160, 0.09, 'square', 0.18);
+        this.noise(t, .085, .12, 4200);
+        this.tone(t, 510, 112, .12, 'triangle', .23);
+        this.tone(t, 1320, 660, .055, 'sine', .08);
         break;
       case 'hit':
-        this.tone(t, 240, 90, 0.07, 'square', 0.2);
+        this.noise(t, .075, .16, 3200);
+        this.tone(t, 180, 55, .14, 'sine', .30);
+        this.tone(t, 980, 560, .055, 'triangle', .08);
         break;
       case 'wall':
         this.noise(t, 0.09, 0.22, 2200);
@@ -70,7 +75,10 @@ export class Sfx {
         [520, 660, 880].forEach((f, i) => this.tone(t + i * 0.07, f, f, 0.09, 'triangle', 0.2));
         break;
       case 'ability':
-        this.tone(t, 280, 1000, 0.28, 'sawtooth', 0.14);
+        this.noise(t, .20, .11, 6000);
+        this.tone(t, 105, 230, .27, 'triangle', .20);
+        this.tone(t+.035, 293.7, 587.4, .28, 'triangle', .13);
+        this.tone(t+.07, 440, 880, .21, 'sine', .10);
         break;
       case 'beep':
         this.tone(t, 440, 440, 0.12, 'square', 0.16);
@@ -113,12 +121,14 @@ export class Sfx {
   private noise(start: number, dur: number, gain: number, cutoff: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
-    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    if (!this.noiseBuffer) {
+      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = buf;
+    }
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(cutoff, start);
@@ -127,6 +137,6 @@ export class Sfx {
     g.gain.setValueAtTime(gain, start);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     src.connect(filter).connect(g).connect(this.master);
-    src.start(start);
+    src.start(start, Math.random() * Math.max(0, 1 - dur), dur);
   }
 }

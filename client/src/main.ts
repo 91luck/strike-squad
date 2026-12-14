@@ -1,9 +1,13 @@
+import { drawStrikeRibbon } from './game/soul-fx';
 import { HD, hdCanvases } from './game/hero-hd';
 import { blitRig, preloadRigs, RigDraw } from './game/rig';
 import '@fontsource/russo-one/latin-400.css';
 import '@fontsource/chakra-petch/latin-400.css';
 import '@fontsource/chakra-petch/latin-600.css';
 import './style.css';
+import './oath.css';
+import { MasteryStore, SEALS, sealCount } from './mastery';
+import { drawRealmSeal } from './game/realm-seal';
 import {
   DIFFICULTIES,
   GAME_CONFIG,
@@ -89,6 +93,7 @@ for (const el of document.querySelectorAll<HTMLElement>('.portal-only')) el.hidd
 const settings = new SettingsStore(platform.storage);
 const progress = new ProgressStore(platform.storage);
 const profile = new ProfileStore(platform.storage);
+const mastery = new MasteryStore(platform.storage);
 const weekly = new WeeklyStore(platform.storage, () => localDay());
 const daily = new DailyStore(platform.storage, () => localDay());
 // A hero chosen before it was unlocked (or from a wiped profile) falls back to the first one.
@@ -806,6 +811,18 @@ function showResults(r: MissionEnd, isOnline: boolean): void {
   const bonusShards = (reward?.shards ?? 0) + (week?.shards ?? 0);
   if (bonusShards > 0) progress.grantShards(bonusShards);
   renderReward(reward, week);
+  const realm = SAGA.find((st) => st.id === played.id);
+  const masteryBox = $('result-mastery');
+  masteryBox.hidden = !realm || !!trial || !counted || !meRow;
+  if (realm && !trial && counted && meRow) {
+    const report = mastery.record(realm.num, { won, stars, difficulty: played.difficulty, deaths: meRow.deaths, rank: meRow.rank, score: meRow.score });
+    masteryBox.replaceChildren(
+      el('b', { text: `Realm mastery · ${sealCount(report.record.seals)}/5${report.newBest ? ' · New personal best' : ''}` }),
+      el('div', { class: 'mastery-seals' }, ...SEALS.map((seal) => el('span', { class: report.record.seals & seal.bit ? 'earned' : 'pending', text: `${report.newSeals & seal.bit ? '✧ ' : report.record.seals & seal.bit ? '◆ ' : '◇ '}${seal.name}`, attrs: { title: seal.description } }))),
+      el('small', { text: `Best winning personal score: ${report.record.bestScore.toLocaleString()} · ${mastery.title}` }),
+      el('small', { text: SEALS.filter((seal) => !(report.record.seals & seal.bit)).map((seal) => seal.description).join(' · ') || 'All five seals earned.' }),
+    );
+  }
   if (trial) $('result-next').hidden = true;
   else renderUpNext(played.id, won);
   renderPlayerCard();
@@ -971,6 +988,7 @@ function renderPlayerCard(): void {
   const bar = profile.levelBar();
   const pct = Math.round(bar.frac * 100);
   $('pc-level').textContent = `LV ${bar.level}`;
+  $('pc-mastery').textContent = `${mastery.title} · ${mastery.total}/50 seals`;
   $('pc-fill').style.width = `${pct}%`;
   $('pc-bar').setAttribute('aria-valuenow', String(pct));
   $('pc-streak').textContent = profile.streak > 0 ? `🔥 ${profile.streak}-day streak` : '';
@@ -1436,6 +1454,7 @@ function renderSaga(): void {
     `★ ${progress.sagaStars()} / ${SAGA.length * 3} · 🗝 ${progress.secretsFound()} / ${SAGA.length}`;
   $('saga-shards').textContent = `✦ ${progress.shards} shard${progress.shards === 1 ? '' : 's'}`;
   const next = progress.nextSagaStage();
+  $('saga-mastery').textContent = `${mastery.title} · ${mastery.total}/50 mastery seals · Replay for skill, not power.`;
   $('saga-grid').replaceChildren(
     ...SAGA.map((st) => {
       const open = progress.unlocked(st.id);
@@ -1460,7 +1479,7 @@ function renderSaga(): void {
               : `Stage ${st.num}, ${st.name}: locked`,
           },
         },
-        el('span', { class: 'saga-num', text: String(st.num) }),
+        el('span', { class: 'saga-num', text: String(st.num).padStart(2, '0') }),
         el('span', { class: 'saga-icon', text: open ? icon : '🔒', attrs: { 'aria-hidden': 'true' } }),
         el('b', { text: st.name }),
         el('small', { text: open ? st.astraName : `Clear stage ${st.num - 1}` }),
@@ -1477,7 +1496,12 @@ function renderSaga(): void {
             })
           : el('span', { class: 'saga-secret', text: '' }),
       );
-      if (open) b.addEventListener('click', () => void playSaga(st.id));
+      b.dataset.realm = String(st.num);
+      if (open) {
+        const m = mastery.get(st.num);
+        b.append(el('span', { class: 'realm-mastery', text: `${sealCount(m.seals)}/5 seals`, attrs: { title: SEALS.map((seal) => seal.description).join(' · ') } }));
+        b.addEventListener('click', () => void playSaga(st.id));
+      }
       else b.disabled = true;
       return el('li', {}, b);
     }),
@@ -1677,16 +1701,37 @@ if (platform.ownsUrl) registerPwa($('btn-install'));
 /** The menu showcase uses the same assembled skeletal character as the live match (not a flat portrait/frame). */
 let heroRaf = 0;
 const heroCanvas = $('hero-canvas') as HTMLCanvasElement;
+const heroIllustration = $('hero-illustration') as HTMLImageElement;
+const heroArtUrls = import.meta.glob<string>('./assets/oath/heroes/*.webp', { eager: true, query: '?url', import: 'default' });
+const artUrl = (id: number): string => heroArtUrls[`./assets/oath/heroes/hero-${id}.webp`] ?? '';
+let heroMode: 'art' | 'live' = 'live';
+function setHeroMode(mode: 'art' | 'live'): void {
+  heroMode = mode;
+  heroIllustration.hidden = mode !== 'art';
+  heroCanvas.hidden = mode !== 'live';
+  $('hero-mode-art').setAttribute('aria-pressed', String(mode === 'art'));
+  $('hero-mode-live').setAttribute('aria-pressed', String(mode === 'live'));
+  if (mode === 'live') {
+    cancelAnimationFrame(heroRaf);
+    heroRaf = requestAnimationFrame(heroFrame);
+  }
+}
+$('hero-mode-art').addEventListener('click', () => setHeroMode('art'));
+$('hero-mode-live').addEventListener('click', () => setHeroMode('live'));
+heroIllustration.addEventListener('error', () => setHeroMode('live'));
 const showcaseRig = new RigDraw();
 preloadRigs(HEROES.map((h) => `h${h.id}`));
 function heroFrame(t: number): void {
+  if (heroMode !== 'live') return;
   const g = heroCanvas.getContext('2d');
   if (!g) return;
   const id = settings.value.hero;
-  const cycle = settings.value.reduceMotion ? 2400 : t % 4800;
-  const running = cycle < 1900;
-  const firing = cycle > 2750 && cycle < 3900;
-  const aimUp = cycle > 3450 && cycle < 3900;
+  const cycle = settings.value.reduceMotion ? 2400 : t % 5600;
+  const running = cycle < 1350;
+  const firing = cycle > 2750 && cycle < 3650;
+  const aimUp = cycle > 3300 && cycle < 3650;
+  const melee = cycle > 4100 && cycle < 4340 ? Math.max(1, Math.min(10, Math.round((cycle - 4100) / 24))) : 0;
+  const dash = cycle > 4700 && cycle < 4950;
   // the canvas has twice the pixels of its CSS box (crisp on phones and HiDPI): draw in CSS px
   const ox = heroCanvas.width / 4;
   const oy = heroCanvas.height / 2 - 15;
@@ -1695,12 +1740,16 @@ function heroFrame(t: number): void {
   g.setTransform(2, 0, 0, 2, 0, 0);
   // Soft stage lighting and a grounded shadow make the full-body model read clearly.
   // the rig is authored at gameplay scale (~45 px tall): blown up to fill the showcase
-  const S = 3.1;
+  const S = 4.5;
   const halo = g.createRadialGradient(ox, oy - 80, 4, ox, oy - 80, 105);
   halo.addColorStop(0, `${heroOf(id).color}55`);
   halo.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = halo;
   g.fillRect(0, 0, heroCanvas.width / 2, oy);
+  g.save();
+  g.globalAlpha = 0.55;
+  drawRealmSeal(g, ox, oy - 122, 102, heroOf(id).color, settings.value.reduceMotion ? 0 : t / 25000);
+  g.restore();
   g.fillStyle = 'rgba(0,0,0,.42)';
   g.beginPath();
   g.ellipse(ox, oy - 2, 37, 8, 0, 0, Math.PI * 2);
@@ -1714,8 +1763,8 @@ function heroFrame(t: number): void {
     ground: true,
     crouch: false,
     slide: false,
-    dash: false,
-    melee: 0,
+    dash,
+    melee,
     airJumps: 1,
     aimX: 1,
     aimY: aimUp ? -0.65 : 0,
@@ -1728,6 +1777,7 @@ function heroFrame(t: number): void {
   if (rf) {
     g.scale(S, S);
     blitRig(g, rf, 0, 0, 1);
+    if (melee) drawStrikeRibbon(g, 0, -22, 1, melee / 10, heroOf(id).color, id);
     g.scale(1 / S, 1 / S);
     if (firing && Math.floor(t / 75) % 2 === 0) {
       const mx = rf.muzzleX * S;
@@ -1758,7 +1808,10 @@ function heroFrame(t: number): void {
 
 function showHeroMeta(): void {
   const h = heroOf(settings.value.hero);
+  heroIllustration.src = artUrl(h.id);
+  heroIllustration.alt = `${h.name} — character illustration, ${h.tagline}`;
   $('hero-name').textContent = h.name;
+  $('compact-hero-name').textContent = `${h.name} · ${h.tagline}`;
   $('hero-tag').textContent = h.tagline;
   $('hero-perk').textContent = `${h.perk.name}: ${h.perk.text}`;
   document.documentElement.style.setProperty('--hero', h.color);
@@ -1789,6 +1842,8 @@ function stepHero(dir: 1 | -1): void {
   }
 }
 $('btn-hero-prev').addEventListener('click', () => stepHero(-1));
+$('compact-hero-prev').addEventListener('click', () => stepHero(-1));
+$('compact-hero-next').addEventListener('click', () => stepHero(1));
 $('btn-hero-next').addEventListener('click', () => stepHero(1));
 showHeroMeta();
 
@@ -1847,9 +1902,19 @@ function renderHeroGrid(selected: number): void {
           attrs: { type: 'button', role: 'radio', 'data-hero': String(h.id), 'data-testid': `hero-${h.id}` },
         });
         b.style.setProperty('--c', h.color);
-        const icon = el('canvas', { attrs: { width: '128', height: '144', 'aria-hidden': 'true' } });
-        icon.className = 'hero-card-model';
-        drawHeroCardModel(icon, h.id);
+        const icon = document.createElement('img');
+        icon.className = 'hero-card-model hero-card-illustration';
+        icon.src = artUrl(h.id);
+        icon.alt = '';
+        icon.loading = 'lazy';
+        icon.decoding = 'async';
+        icon.addEventListener('error', () => {
+          const fallback = document.createElement('canvas');
+          fallback.width = 128; fallback.height = 144;
+          fallback.className = 'hero-card-model';
+          icon.replaceWith(fallback);
+          drawHeroCardModel(fallback, h.id);
+        }, { once: true });
         b.append(icon, el('b', { text: h.name }), el('small', { text: h.tagline }));
         b.addEventListener('click', () => pickHero(h.id));
         return b;
@@ -1862,10 +1927,7 @@ function renderHeroGrid(selected: number): void {
     b.setAttribute('aria-checked', String(id === selected));
     b.classList.toggle('locked', !open);
     b.classList.toggle('selected', id === selected);
-    b.setAttribute(
-      'aria-label',
-      `${heroOf(id).name}${open ? '' : `, locked until level ${HERO_UNLOCK_LEVEL[id]}`}${id === selected ? ', selected' : ''}`,
-    );
+    b.setAttribute('aria-label', `${heroOf(id).name}${open ? '' : `, locked until level ${HERO_UNLOCK_LEVEL[id]}`}${id === selected ? ', selected' : ''}`);
     const small = b.querySelector('small');
     const perk = heroOf(id).perk;
     if (small)

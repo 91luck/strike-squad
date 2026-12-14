@@ -24,7 +24,7 @@ export interface SoloOptions {
   daily?: DailyTrial;
 }
 
-const BUDDY_NAMES = ['Bolt', 'Nova', 'Tusk'];
+const BUDDY_NAMES = ['Kiran', 'Dhaval', 'Meghin'];
 
 /**
  * Offline solo mission: the very same `Sim` as the server runs in the browser. Works without a network once the

@@ -71,35 +71,10 @@ export class Predictor {
   }
 
   /** Apply the server's view of our soldier plus the highest input seq it has processed. */
-  reconcile(
-    server: PlayerSnapshot,
-    ack: number,
-    world: { gates: number; limitX: number; pl?: number[] },
-  ): void {
+  reconcile(server: PlayerSnapshot, ack: number, world: { gates: number; limitX: number }): void {
     const before = this.pose();
     this.gates = world.gates;
     this.world.limitX = world.limitX;
-    // The moving surfaces (floating stones, the boat, chariots): where the server has them now. Without these the
-    // predicted soldier fell through them and was drawn hanging under a boat or a stone it was standing on.
-    const defs = this.world.level.plats;
-    if (world.pl && defs.length) {
-      const pl = world.pl;
-      this.world.plats = defs.map((d, i) => {
-        const dx = pl[i * 3] ?? 0;
-        let y = pl[i * 3 + 1] ?? d.y;
-        // The snapshot rounds a surface's height to whole pixels; the soldier's is exact. A stone at 383.6 sent as
-        // 383 would be above his feet and he would drop straight through it: if the server has him standing on it,
-        // it is exactly where his feet are.
-        if (
-          server.g === 1 &&
-          Math.abs(server.y - y) <= 1 &&
-          server.x > d.x0 + dx - 8 &&
-          server.x < d.x1 + dx + 8
-        )
-          y = server.y;
-        return { x0: d.x0 + dx, x1: d.x1 + dx, y, on: pl[i * 3 + 2] !== 0 };
-      });
-    }
     this.alive = server.st === 0;
     const b = this.body;
     b.x = server.x;
